@@ -38,12 +38,15 @@ class ArtColourFallbackTest {
 
     @Test
     fun `colourless covers fall back to neutral, colourful ones keep their colour`() {
-        val greys = listOf(0xFF000000, 0xFFFFFFFF, 0xFF808080, 0xFF101010, 0xFFF0F0F0, 0x00000000, 0x00FF0000).map { it.toInt() }
+        val greys = listOf(0xFF000000, 0xFFFFFFFF, 0xFF808080, 0xFF101010, 0xFFF0F0F0, 0x00000000).map { it.toInt() }
         for (seed in greys) {
             assertEquals(Integer.toHexString(seed), ThemeSeed.Neutral, ThemeSeed.resolve(ColorSource.ALBUM_ART, custom, seed))
         }
-        val red = 0xFFD03030.toInt()
-        assertEquals(ThemeSeed.Seed(red), ThemeSeed.resolve(ColorSource.ALBUM_ART, custom, red))
+        assertEquals("a transparent colour has no visible hue", ThemeSeed.Neutral, ThemeSeed.resolve(ColorSource.ALBUM_ART, custom, 0x00FF0000))
+        // Real covers keep their colour, muted warm ones included (cream, taupe, sepia).
+        for (seed in listOf(0xFFD03030, 0xFFE8DCC8, 0xFF6B5B4F, 0xFF7A5C3E).map { it.toInt() }) {
+            assertEquals(Integer.toHexString(seed), ThemeSeed.Seed(seed), ThemeSeed.resolve(ColorSource.ALBUM_ART, custom, seed))
+        }
     }
 
     @Test

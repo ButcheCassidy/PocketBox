@@ -8,8 +8,8 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Band-limited sample-rate converter (polyphase windowed sinc, Kaiser window) for the "Output sample
- * rate" setting. It changes the rate the app hands to Android; it can't add detail the source never
+ * Band-limited sample-rate converter (polyphase windowed sinc, Kaiser window) for the up-sampling
+ * switch. It changes the rate the app hands to Android; it can't add detail the source never
  * had. Pure Kotlin, streaming, interleaved float samples in the range −1..1.
  *
  * The output at frame n is the input reconstructed at time n × in/out. The cut-off sits just below
@@ -120,9 +120,10 @@ class Resampler(val inputRateHz: Int, val outputRateHz: Int, val channels: Int) 
 
     companion object {
         /** Half the filter length in input frames at full bandwidth (more when down-sampling). */
-        const val HALF_TAPS = 24
-        private const val MAX_HALF_TAPS = 192
-        private const val MAX_PHASES = 2048
+        const val HALF_TAPS = 32
+        /** Long enough for the steepest ratio (384 kHz down to 8 kHz), so down-sampling never aliases. */
+        private const val MAX_HALF_TAPS = 1_600
+        private const val MAX_PHASES = 4096
         private const val MAX_CHANNELS = 8
         private const val INITIAL_FRAMES = 8192
 

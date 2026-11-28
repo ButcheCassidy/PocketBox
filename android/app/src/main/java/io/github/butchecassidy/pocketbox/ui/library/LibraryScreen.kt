@@ -64,6 +64,9 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -173,29 +176,22 @@ private fun LibraryMenu(open: Boolean, onDismiss: () -> Unit, current: LibraryTa
     DropdownMenu(expanded = open, onDismissRequest = onDismiss) {
         if (current == LibraryTab.ALBUMS || current == LibraryTab.SINGLES) {
             AlbumSort.entries.forEach { sort ->
-                DropdownMenuItem(
-                    text = { Text(sort.label) },
-                    trailingIcon = { if (settings.albumSort == sort) Icon(painterResource(R.drawable.ic_check), null) },
-                    onClick = { vm.setAlbumSort(sort); onDismiss() },
-                )
+                CheckedMenuItem(sort.label, checked = settings.albumSort == sort) { vm.setAlbumSort(sort); onDismiss() }
             }
-            SortDirectionItems(settings.albumSortDescending, onPick = { vm.setAlbumSortDescending(it); onDismiss() })
+            SortDirectionItems(directionLabels(settings.albumSort), settings.albumSortDescending, onPick = { vm.setAlbumSortDescending(it); onDismiss() })
             HorizontalDivider()
             DropdownMenuItem(
                 text = { Text(stringResource(if (settings.albumsAsGrid) R.string.list_view else R.string.grid_view)) },
                 leadingIcon = { Icon(painterResource(if (settings.albumsAsGrid) R.drawable.ic_view_list else R.drawable.ic_grid_view), null) },
                 onClick = { vm.setAlbumsAsGrid(!settings.albumsAsGrid); onDismiss() },
             )
+            HorizontalDivider()
         }
         if (current == LibraryTab.SONGS) {
             SongSort.entries.forEach { sort ->
-                DropdownMenuItem(
-                    text = { Text(sort.label) },
-                    trailingIcon = { if (settings.songSort == sort) Icon(painterResource(R.drawable.ic_check), null) },
-                    onClick = { vm.setSongSort(sort); onDismiss() },
-                )
+                CheckedMenuItem(sort.label, checked = settings.songSort == sort) { vm.setSongSort(sort); onDismiss() }
             }
-            SortDirectionItems(settings.songSortDescending, onPick = { vm.setSongSortDescending(it); onDismiss() })
+            SortDirectionItems(directionLabels(settings.songSort), settings.songSortDescending, onPick = { vm.setSongSortDescending(it); onDismiss() })
             HorizontalDivider()
         }
         DropdownMenuItem(text = { Text(stringResource(R.string.favorites)) }, onClick = { onDismiss(); navigator.go(Routes.FAVORITES) })
@@ -205,17 +201,37 @@ private fun LibraryMenu(open: Boolean, onDismiss: () -> Unit, current: LibraryTa
     }
 }
 
+/** A menu item with a check mark when chosen; TalkBack hears it as a selected option. */
+@Composable
+private fun CheckedMenuItem(label: String, checked: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(label) },
+        trailingIcon = { if (checked) Icon(painterResource(R.drawable.ic_check), null) },
+        onClick = onClick,
+        modifier = Modifier.semantics {
+            selected = checked
+            role = Role.RadioButton
+        },
+    )
+}
+
+/** Ascending and descending labels in words that fit the sort ("Newest first", "A to Z"…). */
+@Composable
+private fun directionLabels(sort: Any): Pair<String, String> {
+    val (ascending, descending) = when (sort) {
+        AlbumSort.YEAR, AlbumSort.RECENTLY_ADDED, SongSort.RECENTLY_ADDED -> R.string.sort_oldest_first to R.string.sort_newest_first
+        AlbumSort.SIZE, SongSort.SIZE -> R.string.sort_smallest_first to R.string.sort_largest_first
+        else -> R.string.sort_a_to_z to R.string.sort_z_to_a
+    }
+    return stringResource(ascending) to stringResource(descending)
+}
+
 /** Ascending / Descending for the current sort, below a divider, checked like the sort keys. */
 @Composable
-private fun SortDirectionItems(descending: Boolean, onPick: (Boolean) -> Unit) {
+private fun SortDirectionItems(labels: Pair<String, String>, descending: Boolean, onPick: (Boolean) -> Unit) {
     HorizontalDivider()
-    listOf(false to R.string.sort_ascending, true to R.string.sort_descending).forEach { (value, label) ->
-        DropdownMenuItem(
-            text = { Text(stringResource(label)) },
-            trailingIcon = { if (descending == value) Icon(painterResource(R.drawable.ic_check), null) },
-            onClick = { onPick(value) },
-        )
-    }
+    CheckedMenuItem(labels.first, checked = !descending) { onPick(false) }
+    CheckedMenuItem(labels.second, checked = descending) { onPick(true) }
 }
 
 /** Scan progress and "access lost" notices, above the tabs. */

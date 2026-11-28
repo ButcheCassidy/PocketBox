@@ -84,6 +84,8 @@ class Crossfader(
             OutputRateProcessor(setup.outputRateHz),
         ).apply {
             volume = startVolume
+            // The tail keeps the main player's speed and pitch, so it doesn't slow down while fading.
+            playbackParameters = exo.playbackParameters
             setMediaItem(outgoing, exo.currentPosition)
             prepare()
             play()

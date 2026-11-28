@@ -20,7 +20,7 @@ sealed interface ThemeSeed {
          * grey or near-empty cover). Building a colourful scheme from that hue gives the odd colours
          * users reported, so such covers use [Neutral] instead.
          */
-        const val MIN_ART_CHROMA = 10.0
+        const val MIN_ART_CHROMA = 5.0
 
         /**
          * Album-art colours fall back to [Neutral] when there is no cover, the cover can't be read

@@ -343,7 +343,8 @@ private fun PlaybackSettings() {
     )
     SwitchRow(
         stringResource(R.string.skip_silence_books),
-        settings.skipSilenceInBooks,
+        // Shows what actually happens: bit-perfect output keeps it off.
+        settings.skipSilenceInBooks && !settings.bitPerfect,
         { on -> update { it.copy(skipSilenceInBooks = on) } },
         body = stringResource(if (settings.bitPerfect) R.string.skip_silence_bit_perfect else R.string.skip_silence_books_body),
         enabled = !settings.bitPerfect,
@@ -518,7 +519,8 @@ fun EqualizerScreen() {
         SectionHeader(stringResource(R.string.output_rate))
         SwitchRow(
             stringResource(R.string.upsampling_switch),
-            settings.upsampling,
+            // Shows what actually happens: bit-perfect output keeps up-sampling off.
+            settings.effectiveOutputRateHz != null,
             { on -> update { it.copy(upsampling = on) } },
             body = stringResource(if (settings.bitPerfect) R.string.output_rate_bit_perfect else R.string.output_rate_body),
             enabled = !settings.bitPerfect,

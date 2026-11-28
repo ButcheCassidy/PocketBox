@@ -4,6 +4,7 @@ package io.github.butchecassidy.pocketbox.domain.search
 import io.github.butchecassidy.pocketbox.domain.model.Album
 import io.github.butchecassidy.pocketbox.domain.model.Artist
 import io.github.butchecassidy.pocketbox.domain.model.Track
+import io.github.butchecassidy.pocketbox.domain.sort.SortKeys
 
 /** One artist in hierarchical search, with the matching releases under it. */
 data class ArtistBranch(val artist: Artist, val releases: List<ReleaseBranch>) {
@@ -39,7 +40,9 @@ object SearchTree {
         }
     }
 
-    private val trackOrder = compareBy<Track>({ it.discNumber ?: 1 }, { it.trackNumber == null }, { it.trackNumber ?: 0 }, { it.fileName })
+    /** The album page's order: disc, track number (unnumbered last), then file name sorted naturally. */
+    private val trackOrder = compareBy<Track>({ it.discNumber ?: 1 }, { it.trackNumber == null }, { it.trackNumber ?: 0 })
+        .thenBy(SortKeys.comparator) { it.fileName }
 
     const val MAX_ARTISTS = 30
 }

@@ -8,7 +8,7 @@ import io.github.butchecassidy.pocketbox.domain.audio.Resampler
 import java.nio.ByteBuffer
 
 /**
- * The "Output sample rate" setting: converts each song to [targetRateHz] inside Pocket Box, with a
+ * The up-sampling switch: converts each song to [targetRateHz] inside Pocket Box, with a
  * band-limited filter, before Android gets it. Playback only; no file is ever written. It changes the
  * format, not the music: detail a lossy encoder removed stays removed.
  *
@@ -42,7 +42,7 @@ class OutputRateProcessor(@Volatile var targetRateHz: Int? = null) : BaseAudioPr
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
-        val r = resampler ?: return
+        val r = resampler ?: run { inputBuffer.position(inputBuffer.limit()); return }
         val channels = inputAudioFormat.channelCount
         val float = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
         val bytesPerSample = if (float) 4 else 2

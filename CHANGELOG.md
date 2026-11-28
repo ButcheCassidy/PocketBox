@@ -16,7 +16,9 @@ Installs over 1.1.0 and keeps your library, playlists, history and settings.
 
 ### Changed
 - New default tab order: Songs, Albums, Singles & EPs, Audiobooks, Playlists, Folders, Artists. If you reordered your tabs before, your order is kept.
-- 24-bit and higher files now reach Android at full resolution instead of being cut to 16-bit, whenever speed and pitch are at 1× and up-sampling is off.
+- 24-bit and higher files now reach Android at full resolution instead of being cut to 16-bit, whenever speed and pitch are at 1× and up-sampling and Skip silence are off.
+- Sort menus name each direction in plain words (A to Z, newest first, largest first), and the chosen sort is announced by TalkBack.
+- During a crossfade, the outgoing song keeps its speed and pitch.
 - Cover art inside Ogg, Matroska or MP4 files is never treated as video: Pocket Box only ever creates audio players.
 
 ### Fixed

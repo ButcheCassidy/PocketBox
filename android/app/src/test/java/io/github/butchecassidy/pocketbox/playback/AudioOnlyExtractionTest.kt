@@ -56,9 +56,12 @@ class AudioOnlyExtractionTest {
 
     private val warnings = ArrayList<String>()
 
+    @org.junit.After
+    fun restoreMedia3Logs() = androidx.media3.common.util.Log.setLogger(androidx.media3.common.util.Log.Logger.DEFAULT)
+
     @org.junit.Before
     fun captureMedia3Logs() {
-        // The JVM stub of android.util.Log can't print, so collect Media3's messages here instead.
+        // The JVM stub of android.util.Log can't print, so collect Media3's messages for failure reports.
         androidx.media3.common.util.Log.setLogger(object : androidx.media3.common.util.Log.Logger {
             override fun d(tag: String, message: String, throwable: Throwable?) = Unit
             override fun i(tag: String, message: String, throwable: Throwable?) = Unit
@@ -132,6 +135,15 @@ class AudioOnlyExtractionTest {
     fun `F4 Matroska audio with Opus and with FLAC is audio only`() {
         assertAudioOnly("tone_flac.mka", MimeTypes.AUDIO_FLAC)
         assertAudioOnly("tone_opus.mka", MimeTypes.AUDIO_OPUS)
+    }
+
+    @Test
+    fun `only ALAC is reordered, other formats keep Android's order`() {
+        val decoders = listOf("c2.vendor" to false, "c2.android" to true)
+        assertEquals(listOf("c2.android", "c2.vendor"), DecoderOrder.forMime(MimeTypes.AUDIO_ALAC, decoders) { it.second }.map { it.first })
+        for (mime in listOf(MimeTypes.AUDIO_FLAC, MimeTypes.AUDIO_AAC, MimeTypes.AUDIO_MPEG, MimeTypes.AUDIO_OPUS)) {
+            assertEquals(mime, decoders, DecoderOrder.forMime(mime, decoders) { it.second })
+        }
     }
 
     @Test

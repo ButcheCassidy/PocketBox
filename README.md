@@ -46,7 +46,7 @@ Let's get this out of the way first, because it matters:
 
 ### Audio quality, shown honestly
 - **Source quality** for every file: codec, sample rate, bit depth, bitrate (constant, variable or average), channels, size and length, with a **Lossy**, **Lossless** or **Hi-Res Lossless** badge. 16-bit at 44.1 kHz is marked **CD quality**; lossless up to 48 kHz (16- or 24-bit) is **Lossless**; only lossless above 48 kHz is **Hi-Res Lossless**
-- 24-bit and higher files reach Android **at full resolution** (not cut to 16-bit) whenever speed and pitch are at 1× and up-sampling is off
+- 24-bit and higher files reach Android **at full resolution** (not cut to 16-bit) whenever speed and pitch are at 1× and up-sampling and Skip silence are off
 - **Output quality**: what's actually reaching your speaker, wired headphones, USB-C DAC or Bluetooth device, with the output sample rate and format where Android shares them
 - A **Resampled** indicator when the file's rate differs from the output's, with a short explanation of why that happens
 - An optional **bit-perfect mode for USB DACs** on Android 14 and later, with a clear status and a graceful fallback when a DAC or phone can't do it
@@ -240,9 +240,8 @@ Pocket Box can't reach the internet, reads only the folders you give it, treats 
 ## Known limitations
 
 - **Bluetooth codec details:** Android doesn't share which Bluetooth codec is in use with ordinary apps, so Pocket Box shows "Bluetooth: codec not exposed by Android" instead of guessing.
-- **Resampling:** Android mixes each output at one rate. The phone speaker usually runs at 48 kHz; a USB DAC or a Bluetooth codec such as LDAC can run higher (up to 24-bit, 96 kHz or more, depending on the device). A file at a different rate is converted on the way out unless bit-perfect USB mode is active, and Pocket Box shows when that happens.
-- **Up-sampling** and speed or pitch other than 1× send 24-bit files to Android as 16-bit, because Media3's processing works in 16-bit. With both off, 24-bit files go out at full resolution. Switching between the two briefly restarts the audio output.
-- **Skip silence** doesn't apply to 24-bit audiobook files while they play at full resolution.
+- **Resampling:** Android mixes each output at one rate. The phone speaker usually runs at 48 kHz; a USB DAC can often run higher (192 kHz or more, 24-bit) and Bluetooth LDAC up to 96 kHz, 24-bit, depending on the device. A file at a different rate is converted on the way out unless bit-perfect USB mode is active, and Pocket Box shows when that happens.
+- **Up-sampling**, audiobook **Skip silence**, and speed or pitch other than 1× send 24-bit files to Android as 16-bit, because Media3's processing works in 16-bit. With all of them off, 24-bit files go out at full resolution. Switching between the two briefly restarts the audio output.
 - **Bit-perfect mode** works only with USB DACs (and phones) that accept the file's exact format. While it's on, the equalizer, speed, pitch, ReplayGain and crossfade are switched off, because any of them would change the bits.
 - **ReplayGain** only turns songs down, never up, so nothing ever clips. Very quiet tracks aren't boosted.
 - **The integrity check** looks for things that shouldn't be in a music file. It can't prove a file is harmless, and it runs only the first time a song is added, not every time it plays.
