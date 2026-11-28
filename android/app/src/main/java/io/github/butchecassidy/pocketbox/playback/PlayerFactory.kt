@@ -34,7 +34,7 @@ object PlayerFactory {
      *   for it when none of those is in use (and always for bit-perfect USB output). 16-bit sources
      *   are unaffected either way.
      * @param isMain the session's player manages audio focus; the crossfade helper never does.
-     * @param outputRate the "Output sample rate" converter for this player (off unless its target is set).
+     * @param outputRate the up-sampling converter for this player (off unless its target is set).
      */
     fun create(
         context: Context,
@@ -72,13 +72,13 @@ object PlayerFactory {
         .build()
 
     /**
-     * ALAC goes to Android's software decoder first. Some phones (reported on a Pixel 9) list a
+     * ALAC goes to Android's software decoder first (see [DecoderOrder.forMime]). Some phones (reported on a Pixel 9) list a
      * vendor ALAC decoder that starts without error but outputs silence; the software one plays the
      * same files. Every other format keeps Android's normal order.
      */
     private val audioCodecSelector = MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
         val decoders = MediaCodecUtil.getDecoderInfos(mimeType, requiresSecureDecoder, requiresTunnelingDecoder)
-        if (mimeType == MimeTypes.AUDIO_ALAC) DecoderOrder.softwareFirst(decoders) { it.softwareOnly } else decoders
+        DecoderOrder.forMime(mimeType, decoders) { it.softwareOnly }
     }
 
     /**
@@ -135,19 +135,24 @@ data class AudioSetup(val highResOutput: Boolean, val outputRateHz: Int?) {
 
         /**
          * Full-resolution output whenever nothing needs Media3's 16-bit processing: bit-perfect mode,
-         * or speed and pitch at 1× with the output-rate setting off.
+         * or speed and pitch at 1× with up-sampling and audiobook silence skipping off.
          */
         fun of(settings: io.github.butchecassidy.pocketbox.domain.model.UserSettings): AudioSetup {
             val rate = settings.effectiveOutputRateHz
             val unity = kotlin.math.abs(settings.playbackSpeed - 1f) < UNITY_TOLERANCE &&
                 kotlin.math.abs(settings.playbackPitch - 1f) < UNITY_TOLERANCE
-            return AudioSetup(highResOutput = settings.bitPerfect || (unity && rate == null), outputRateHz = rate)
+            val processing = !unity || rate != null || settings.skipSilenceInBooks
+            return AudioSetup(highResOutput = settings.bitPerfect || !processing, outputRateHz = rate)
         }
     }
 }
 
 /** Decoder ordering, kept free of Android types so it can be unit tested. */
 object DecoderOrder {
+    /** ALAC: software decoders first. Every other format: Android's own order, untouched. */
+    fun <T> forMime(mimeType: String, decoders: List<T>, isSoftware: (T) -> Boolean): List<T> =
+        if (mimeType == MimeTypes.AUDIO_ALAC) softwareFirst(decoders, isSoftware) else decoders
+
     /** Software decoders first, each group in its original order. */
     fun <T> softwareFirst(decoders: List<T>, isSoftware: (T) -> Boolean): List<T> {
         val (software, other) = decoders.partition(isSoftware)

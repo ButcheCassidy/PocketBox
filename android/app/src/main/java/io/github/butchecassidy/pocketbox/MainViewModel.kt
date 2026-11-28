@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -29,7 +30,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     @OptIn(ExperimentalCoroutinesApi::class)
     private val artSeed = combine(
         container.settings.settings.map { it.colorSource == ColorSource.ALBUM_ART }.distinctUntilChanged(),
-        container.player.state.map { it.art }.distinctUntilChanged(),
+        // Wait for the player's answer: before it connects, "no art" only means "not known yet".
+        container.player.state.filter { it.connected }.map { it.art }.distinctUntilChanged(),
     ) { wanted, art -> if (wanted) art else null }
         .distinctUntilChanged()
         .mapLatest { art -> art?.let { container.artwork.load(it, SEED_SIZE_PX) }?.let(ArtColors::seedFrom) }

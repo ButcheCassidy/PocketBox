@@ -12,8 +12,12 @@
     <string name="recently_added">Recently added</string>
     <string name="grid_view">Grid view</string>
     <string name="list_view">List view</string>
-    <string name="sort_ascending">Ascending</string>
-    <string name="sort_descending">Descending</string>
+    <string name="sort_a_to_z">Ascending (A to Z)</string>
+    <string name="sort_z_to_a">Descending (Z to A)</string>
+    <string name="sort_oldest_first">Ascending (oldest first)</string>
+    <string name="sort_newest_first">Descending (newest first)</string>
+    <string name="sort_smallest_first">Ascending (smallest first)</string>
+    <string name="sort_largest_first">Descending (largest first)</string>
     <plurals name="scanning">
         <item quantity="one">Scanning… %1$d song found</item>
         <item quantity="other">Scanning… %1$d songs found</item>

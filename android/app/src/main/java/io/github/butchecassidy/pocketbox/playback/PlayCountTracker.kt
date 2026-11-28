@@ -26,8 +26,14 @@ class PlayCountTracker(
     private var timer: Job? = null
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        val id = MediaItems.trackId(mediaItem?.mediaId)
+        // A queue change or a player rebuild that keeps the same song isn't a new play.
+        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && id != null && id == trackId) {
+            if (player().isPlaying) startClock()
+            return
+        }
         stopClock()
-        trackId = MediaItems.trackId(mediaItem?.mediaId)
+        trackId = id
         val duration = mediaItem?.mediaMetadata?.durationMs ?: 0L
         thresholdMs = if (duration > 0) minOf(MAX_THRESHOLD_MS, duration / 2) else MAX_THRESHOLD_MS
         listenedMs = 0

@@ -101,8 +101,8 @@ android {
         resources.excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "DebugProbesKt.bin", "/META-INF/*.version")
     }
 
-    // Media3's extractors (tested on the JVM against real files) read android.os.Build; the stub
-    // returns defaults instead of throwing. Only affects unit tests, never the app.
+    // JVM tests of Media3 extractors call android.util.Log, Base64 and friends; the stubs return defaults
+    // (null, 0, false) instead of throwing. Only affects unit tests, never the app.
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
@@ -181,7 +181,7 @@ dependencies {
 
 /**
  * Fails the build if the final (merged) manifest ever asks for network access, whichever library
- * tries to add it. Runs before every assemble, locally and anywhere else the app is built.
+ * tries to add it. Runs before every assemble, bundle, package and install of every variant, and with check.
  */
 abstract class NoNetworkPermissionCheck : DefaultTask() {
     @get:InputFile
@@ -193,7 +193,7 @@ abstract class NoNetworkPermissionCheck : DefaultTask() {
 
     @TaskAction
     fun check() {
-        val forbidden = Regex("""<uses-permission[^>]*android:name="android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)"""")
+        val forbidden = Regex("""<uses-permission[^>]*android:name=["']android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)["']""")
         val found = forbidden.findAll(manifest.get().asFile.readText()).map { it.groupValues[1] }.toList()
         if (found.isNotEmpty()) {
             throw GradleException("Pocket Box must never go online, but the merged manifest requests: ${found.joinToString()}")
@@ -209,6 +209,7 @@ androidComponents {
             manifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
             report.set(layout.buildDirectory.file("reports/no-network-permission/${variant.name}.txt"))
         }
-        tasks.matching { it.name == "assemble$name" || it.name == "check" }.configureEach { dependsOn(check) }
+        val guarded = setOf("assemble$name", "bundle$name", "package$name", "install$name", "check")
+        tasks.matching { it.name in guarded }.configureEach { dependsOn(check) }
     }
 }

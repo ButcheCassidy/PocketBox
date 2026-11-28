@@ -10,6 +10,12 @@ object AlbumOrder {
         descending == sort.descendingByDefault -> albums
         // Oldest first, but releases with no year stay at the end (stable: ties keep their order).
         sort == AlbumSort.YEAR -> albums.sortedWith(compareBy(nullsLast()) { it.year })
+        // Artists Z–A, each artist's newest first, releases with no year still at the end of each artist.
+        sort == AlbumSort.ARTIST_YEAR -> albums.asReversed().let { reversed ->
+            val run = HashMap<String, Int>()
+            reversed.forEachIndexed { index, album -> run.getOrPut(album.artistKey) { index } }
+            reversed.sortedWith(compareBy<Album>({ run.getValue(it.artistKey) }, { it.year == null }))
+        }
         else -> albums.asReversed()
     }
 }

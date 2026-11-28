@@ -11,10 +11,12 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -30,7 +32,8 @@ class SearchViewModel(private val container: AppContainer) : ViewModel() {
     val results: StateFlow<SearchResults> = query
         .debounce(DEBOUNCE_MS)
         .distinctUntilChanged()
-        .flatMapLatest { text -> flow { emit(if (text.isBlank()) SearchResults(text) else container.search.search(text)) } }
+        .combine(filter.map { it == SearchFilter.BY_ARTIST }.distinctUntilChanged()) { text, tree -> text to tree }
+        .flatMapLatest { (text, tree) -> flow { emit(if (text.isBlank()) SearchResults(text) else container.search.search(text, tree)) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SearchResults())
 
     val recentSearches: StateFlow<List<String>> = container.history.recentSearches

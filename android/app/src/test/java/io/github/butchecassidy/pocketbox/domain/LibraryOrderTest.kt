@@ -46,7 +46,14 @@ class LibraryOrderTest {
         assertEquals(true, AlbumSort.YEAR.descendingByDefault)
     }
 
-    private fun album(key: String, year: Int?) = Album(key, key, "A", "a", year, 1, 1, 0, null, null, ReleaseType.ALBUM, false, 0)
+    private fun album(key: String, year: Int?, artist: String = "a") = Album(key, key, artist, artist, year, 1, 1, 0, null, null, ReleaseType.ALBUM, false, 0)
+
+    @Test
+    fun `artist then year descending keeps each artist's unknown years last`() {
+        // Ascending, as the database returns it: artist A–Z, then oldest first, unknown year last.
+        val ascending = listOf(album("a1", 1990, "a"), album("a2", 2000, "a"), album("a3", null, "a"), album("b1", 1980, "b"), album("b2", null, "b"))
+        assertEquals(listOf("b1", "b2", "a2", "a1", "a3"), AlbumOrder.apply(ascending, AlbumSort.ARTIST_YEAR, descending = true).map { it.key })
+    }
 
     @Test
     fun `flipping direction reverses, and oldest-first keeps unknown years last`() {

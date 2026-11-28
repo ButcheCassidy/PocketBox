@@ -107,9 +107,10 @@ fun SearchScreen() {
 @Composable
 private fun SearchBody(vm: SearchViewModel, modifier: Modifier, onPickRecent: (String) -> Unit) {
     val results by vm.results.collectAsStateWithLifecycle()
+    val filter by vm.filter.collectAsStateWithLifecycle()
     if (results.query.isBlank()) {
         EmptySearch(vm, modifier, onPickRecent)
-    } else if (results.isEmpty) {
+    } else if (results.isEmpty || (filter == SearchFilter.BY_ARTIST && results.treeBuilt && results.tree.isEmpty())) {
         EmptyState(
             R.drawable.ic_search,
             stringResource(R.string.no_results, results.query),

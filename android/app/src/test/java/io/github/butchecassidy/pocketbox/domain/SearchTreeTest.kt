@@ -40,7 +40,7 @@ class SearchTreeTest {
     }
 
     @Test
-    fun `discs come before track numbers, unnumbered songs last`() {
+    fun `no disc counts as disc 1, unnumbered songs sort last within their disc`() {
         val ranked = listOf(track(1, "X", "A1", 1, disc = 2), track(2, "X", "A1", null), track(3, "X", "A1", 5, disc = 1))
         assertEquals(listOf(3L, 2L, 1L), SearchTree.build(ranked, albums, artists).single().releases.single().songs.map { it.id })
     }

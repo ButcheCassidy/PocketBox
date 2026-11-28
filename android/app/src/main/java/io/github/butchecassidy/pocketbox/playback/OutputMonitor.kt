@@ -80,6 +80,14 @@ class OutputMonitor(context: Context) {
             trackConfig = audioTrackConfig
             refresh()
         }
+
+        /** The output closed: its format no longer describes what's playing. */
+        override fun onAudioTrackReleased(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {
+            if (trackConfig == audioTrackConfig) {
+                trackConfig = null
+                refresh()
+            }
+        }
     }
 
     init {

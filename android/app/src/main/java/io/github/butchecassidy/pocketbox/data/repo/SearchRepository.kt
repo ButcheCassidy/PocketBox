@@ -38,6 +38,8 @@ data class SearchResults(
     val closeMatches: List<Track> = emptyList(),
     /** The same matches filed Artist › Album › Song (hierarchical search). */
     val tree: List<ArtistBranch> = emptyList(),
+    /** False until a search asked for [tree]; an empty tree then really means "no matches". */
+    val treeBuilt: Boolean = false,
 ) {
     val isEmpty: Boolean get() = songs.isEmpty() && albums.isEmpty() && singles.isEmpty() && artists.isEmpty() && closeMatches.isEmpty()
 }
@@ -57,7 +59,8 @@ class SearchRepository(
     private var names: List<String> = emptyList()
     private var namesForCount = -1
 
-    suspend fun search(query: String): SearchResults = withContext(cpu) {
+    /** [withTree]: also file the matches Artist › Album › Song (only the hierarchical view needs it). */
+    suspend fun search(query: String, withTree: Boolean = false): SearchResults = withContext(cpu) {
         val tokens = SearchText.tokens(query)
         val fts = SearchText.ftsQuery(tokens) ?: return@withContext SearchResults(query)
         val tracks = dao.search(fts, CANDIDATE_LIMIT).map { it.toTrack() }
@@ -75,9 +78,14 @@ class SearchRepository(
         val artistsByKey = library.artistsByKeys(artistKeys.map { it.first }).associateBy { it.key }
         val artists = artistKeys.mapNotNull { artistsByKey[it.first] }
 
-        val treeTracks = ranked.map { it.track }
-        val treeAlbums = library.albumsByKeys(treeTracks.map { it.albumKey }).associateBy { it.key }
-        val treeArtists = library.artistsByKeys(treeTracks.map { it.artistKey }.distinct()).associateBy { it.key }
+        val tree = if (withTree) {
+            val treeTracks = ranked.map { it.track }
+            val treeAlbums = library.albumsByKeys(treeTracks.map { it.albumKey }).associateBy { it.key }
+            val treeArtists = library.artistsByKeys(treeTracks.map { it.artistKey }).associateBy { it.key }
+            SearchTree.build(treeTracks, treeAlbums, treeArtists)
+        } else {
+            emptyList()
+        }
 
         SearchResults(
             query = query,
@@ -88,7 +96,8 @@ class SearchRepository(
             singles = singles,
             artists = artists,
             closeMatches = closeMatches(query, tracks.mapTo(HashSet()) { it.id }),
-            tree = SearchTree.build(treeTracks, treeAlbums, treeArtists),
+            tree = tree,
+            treeBuilt = withTree,
         )
     }
 

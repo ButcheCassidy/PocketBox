@@ -51,6 +51,12 @@ class UpsamplingSwitchTest {
     }
 
     @Test
+    fun `audiobook silence skipping keeps the processed path so it works on 24-bit files`() {
+        assertFalse(AudioSetup.of(UserSettings(skipSilenceInBooks = true)).highResOutput)
+        assertNull(AudioSetup.of(UserSettings(skipSilenceInBooks = true)).outputRateHz)
+    }
+
+    @Test
     fun `processor with the switch off is a pass-through`() {
         val processor = OutputRateProcessor(targetRateHz = null)
         assertEquals(AudioFormat.NOT_SET, processor.configure(cd))
