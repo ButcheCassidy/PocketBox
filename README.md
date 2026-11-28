@@ -229,6 +229,22 @@ After that, GrapheneOS may offer temporary extended support releases, but they c
 
 Updates install over the old version as long as they're signed with the same key.
 
+### Checking where a release came from
+
+From 1.2.0, commits and release tags are signed with the owner's SSH signing key, so GitHub marks them **Verified**. The key's fingerprint is:
+
+```
+SHA256:Bg+oJGA0Qqy2iTXeckkkS+8n6uAhg1SG23mfyvSBDdo
+```
+
+Each release also has a `SHA256SUMS.txt` that covers the APK and the source-code ZIP. Download them into one folder, then:
+
+```bash
+sha256sum -c SHA256SUMS.txt --ignore-missing
+```
+
+Every file you downloaded should print `OK`.
+
 ## Building from source
 
 Everything you need, step by step and written for people who've never built an app, is in [BUILDING.md](BUILDING.md). One command produces a signed APK.

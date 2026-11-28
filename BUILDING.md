@@ -107,7 +107,7 @@ keytool -list -v -keystore /path/to/pocketbox-release.jks -alias pocketbox
 
 ## Optional: publish releases from GitHub
 
-`.github/workflows/release.yml` builds a signed APK, with its SHA-256 checksum, whenever you push a version tag, and attaches both to a GitHub Release. It uses only official GitHub and Gradle actions, pinned to exact versions.
+`.github/workflows/release.yml` builds a signed APK, with its SHA-256 checksum, and attaches both to a GitHub Release, but only when you start it by hand. Pushing a tag doesn't run it, so you can also build and sign at home and draft the release yourself (see below). It uses only official GitHub and Gradle actions, pinned to exact versions.
 
 It needs four repository secrets (**Settings → Secrets and variables → Actions → New repository secret**):
 
@@ -120,17 +120,13 @@ It needs four repository secrets (**Settings → Secrets and variables → Actio
 
 Before each new release, raise `versionCode` by one and set `versionName` in `android/app/build.gradle.kts`; phones only accept an update with a higher `versionCode`.
 
-Then tag a version and push the tag:
+Then open the repository's **Actions** tab → **Release** → **Run workflow**, type the version without the `v` (for example `1.1.0`), and press **Run workflow**. It builds from the branch you pick, then creates the tag and the release itself.
+
+**Or release without GitHub's runners:** build and sign the APK at home (steps 3 and 6), push a signed tag, then on GitHub open **Releases → Draft a new release**, pick the tag, and upload the APK, the source ZIP and `SHA256SUMS.txt`:
 
 ```bash
-git tag v1.0.0
+sha256sum PocketBox-1.2.0.apk PocketBox-1.2.0-source.zip > SHA256SUMS.txt
 ```
-
-```bash
-git push origin v1.0.0
-```
-
-Or, without a computer: open the repository's **Actions** tab → **Release** → **Run workflow**, type the version without the `v` (for example `1.1.0`), and press **Run workflow**. It builds from the branch you pick, then creates the tag and the release itself.
 
 A version with a dash in it (like `1.1.0-beta.1`) is published as a pre-release.
 
