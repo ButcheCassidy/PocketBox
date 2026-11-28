@@ -1,14 +1,12 @@
 # Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Strict 1.0.0. See LICENSE.
-# Builds a signed release APK and publishes it with its SHA-256 checksum as a GitHub Release, either
-# when a version tag (v1.0.0, v1.1.0-beta.1, …) is pushed, or when started by hand (Actions → Release →
-# Run workflow) with a version number and optional release notes; then it creates the tag itself, or, for a
+# Builds a signed release APK and publishes it with its SHA-256 checksum as a GitHub Release, only when
+# started by hand (Actions → Release → Run workflow) with a version number and optional release notes.
+# Pushing a tag does NOT start it: releases can be made locally and drafted by hand. It creates the tag itself, or, for a
 # version that's already published, moves its tag to the new build and replaces the APK and checksum. Only official actions, each
 # pinned to a full commit SHA. Signing comes from encrypted repository secrets (see BUILDING.md).
 name: Release
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
       version:
