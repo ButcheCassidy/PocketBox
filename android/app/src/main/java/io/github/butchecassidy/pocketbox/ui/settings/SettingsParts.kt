@@ -72,7 +72,14 @@ fun LinkRow(title: String, body: String? = null, @DrawableRes icon: Int? = null,
 
 /** A row of mutually exclusive choices as an expressive segmented button row. */
 @Composable
-fun <T> ChoiceRow(title: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+fun <T> ChoiceRow(
+    title: String,
+    options: List<Pair<T, String>>,
+    selected: T,
+    body: String? = null,
+    enabled: Boolean = true,
+    onSelect: (T) -> Unit,
+) {
     val spacing = LocalSpacing.current
     Column(Modifier.fillMaxWidth().padding(horizontal = spacing.screen, vertical = spacing.one)) {
         Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(bottom = spacing.one))
@@ -82,9 +89,18 @@ fun <T> ChoiceRow(title: String, options: List<Pair<T, String>>, selected: T, on
                     selected = value == selected,
                     onClick = { onSelect(value) },
                     shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                    enabled = enabled,
                     label = { Text(label, maxLines = 1) },
                 )
             }
+        }
+        if (body != null) {
+            Text(
+                body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = spacing.one),
+            )
         }
     }
 }

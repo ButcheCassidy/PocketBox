@@ -22,6 +22,9 @@ interface LibraryDao {
     @Query("SELECT $TRACK_COLUMNS FROM tracks WHERE isHidden = 0 AND isAudiobook = 0 ORDER BY dateAdded DESC, titleSortKey")
     fun songsByDateAdded(): Flow<List<TrackRow>>
 
+    @Query("SELECT $TRACK_COLUMNS FROM tracks WHERE isHidden = 0 AND isAudiobook = 0 ORDER BY fileSize DESC, titleSortKey")
+    fun songsBySize(): Flow<List<TrackRow>>
+
     @Query(
         "SELECT $TRACK_COLUMNS FROM tracks WHERE albumKey = :albumKey AND isHidden = 0 AND isAudiobook = 0 " +
             "ORDER BY COALESCE(discNumber, 1), trackNumber IS NULL, trackNumber, fileNameSortKey",
@@ -112,6 +115,15 @@ interface LibraryDao {
             "WHERE COALESCE(o.releaseType, a.autoReleaseType) IN (:types) ORDER BY a.dateAdded DESC, a.albumSortKey",
     )
     fun albumsByDateAdded(types: List<Int>): Flow<List<AlbumRow>>
+
+    /** Largest first: the total size of each release's visible songs. */
+    @Query(
+        "SELECT a.*, o.releaseType AS overrideType FROM albums a " +
+            "LEFT JOIN release_overrides o ON o.albumKey = a.albumKey " +
+            "WHERE COALESCE(o.releaseType, a.autoReleaseType) IN (:types) " +
+            "ORDER BY (SELECT COALESCE(SUM(t.fileSize), 0) FROM tracks t WHERE t.albumKey = a.albumKey AND t.isHidden = 0) DESC, a.albumSortKey",
+    )
+    fun albumsBySize(types: List<Int>): Flow<List<AlbumRow>>
 
     @Query(
         "SELECT a.*, o.releaseType AS overrideType FROM albums a " +

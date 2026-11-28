@@ -16,4 +16,7 @@
     <string name="quick_all_albums">All albums</string>
     <string name="quick_all_artists">All artists</string>
     <string name="result_artist">Artist</string>
+    <string name="filter_by_artist">Artist › Album</string>
+    <string name="tree_show">Show what matched in %1$s</string>
+    <string name="tree_hide">Hide what matched in %1$s</string>
 </resources>

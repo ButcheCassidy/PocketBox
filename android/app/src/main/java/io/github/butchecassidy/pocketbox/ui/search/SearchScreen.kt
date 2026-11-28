@@ -2,6 +2,8 @@
 package io.github.butchecassidy.pocketbox.ui.search
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -168,7 +170,10 @@ private fun Results(vm: SearchViewModel, results: SearchResults, modifier: Modif
     val spacing = LocalSpacing.current
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalChromePadding.current.calculateBottomPadding())) {
         item(key = "filters") {
-            Row(Modifier.padding(horizontal = spacing.screen, vertical = spacing.half), horizontalArrangement = Arrangement.spacedBy(spacing.one)) {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = spacing.screen, vertical = spacing.half),
+                horizontalArrangement = Arrangement.spacedBy(spacing.one),
+            ) {
                 SearchFilter.entries.forEach { option ->
                     FilterChip(
                         selected = filter == option,
@@ -177,6 +182,10 @@ private fun Results(vm: SearchViewModel, results: SearchResults, modifier: Modif
                     )
                 }
             }
+        }
+        if (filter == SearchFilter.BY_ARTIST) {
+            tree(results, vm)
+            return@LazyColumn
         }
         val all = filter == SearchFilter.ALL
         if (all) results.top?.let { top -> topResult(top, results, vm) }
@@ -207,8 +216,86 @@ private fun filterLabel(filter: SearchFilter) = stringResource(
         SearchFilter.SONGS -> R.string.songs
         SearchFilter.ALBUMS -> R.string.albums_section
         SearchFilter.ARTISTS -> R.string.artists
+        SearchFilter.BY_ARTIST -> R.string.filter_by_artist
     },
 )
+
+/**
+ * Hierarchical search: each matching artist opens to its matching releases, and each release to its
+ * matching songs, right here in the results. The arrow on the right opens the full page.
+ */
+private fun LazyListScope.tree(results: SearchResults, vm: SearchViewModel) {
+    results.tree.forEach { branch ->
+        val artistKey = "tree-artist-${branch.artist.key}"
+        item(key = artistKey) {
+            val navigator = LocalNavigator.current
+            val expanded = vm.isExpanded(artistKey)
+            val name = branch.artist.name
+            ArtistRow(
+                branch.artist,
+                subtitle = artistCounts(branch.releases.size, branch.songCount),
+                onClick = { vm.toggleExpanded(artistKey) },
+                trailing = {
+                    TreeTrailing(
+                        expanded = expanded,
+                        toggleLabel = stringResource(if (expanded) R.string.tree_hide else R.string.tree_show, name),
+                        onToggle = { vm.toggleExpanded(artistKey) },
+                        openLabel = stringResource(R.string.action_go_to_artist),
+                        onOpen = { vm.remember(results.query); navigator.go(Routes.artist(branch.artist.key)) },
+                    )
+                },
+            )
+        }
+        if (!vm.isExpanded(artistKey)) return@forEach
+        branch.releases.forEach { release ->
+            val releaseKey = "tree-release-${branch.artist.key}-${release.album.key}"
+            item(key = releaseKey) {
+                val navigator = LocalNavigator.current
+                val actions = LocalActions.current
+                val expanded = vm.isExpanded(releaseKey)
+                AlbumRow(
+                    release.album,
+                    onClick = { vm.toggleExpanded(releaseKey) },
+                    onLongClick = { actions.openRelease(release.album) },
+                    modifier = Modifier.padding(start = LocalSpacing.current.three),
+                    trailing = {
+                        TreeTrailing(
+                            expanded = expanded,
+                            toggleLabel = stringResource(if (expanded) R.string.tree_hide else R.string.tree_show, release.album.title),
+                            onToggle = { vm.toggleExpanded(releaseKey) },
+                            openLabel = stringResource(R.string.action_go_to_album),
+                            onOpen = { vm.remember(results.query); navigator.go(Routes.album(release.album.key)) },
+                        )
+                    },
+                )
+            }
+            if (!vm.isExpanded(releaseKey)) return@forEach
+            items(release.songs, key = { "tree-song-${branch.artist.key}-${it.id}" }) { track ->
+                val container = LocalAppContainer.current
+                val actions = LocalActions.current
+                TrackRow(
+                    track,
+                    onClick = {
+                        vm.remember(results.query)
+                        container.queue.play(release.songs.map { it.id }, release.songs.indexOf(track))
+                    },
+                    onMenu = { actions.openSong(track) },
+                    modifier = Modifier.padding(start = LocalSpacing.current.six),
+                    trackNumber = track.trackNumber,
+                )
+            }
+        }
+    }
+}
+
+/** Show/hide arrow plus "open page" arrow, both full-size touch targets. */
+@Composable
+private fun TreeTrailing(expanded: Boolean, toggleLabel: String, onToggle: () -> Unit, openLabel: String, onOpen: () -> Unit) {
+    Row {
+        PocketIconButton(if (expanded) R.drawable.ic_keyboard_arrow_up else R.drawable.ic_keyboard_arrow_down, toggleLabel, onToggle)
+        PocketIconButton(R.drawable.ic_chevron_right, openLabel, onOpen)
+    }
+}
 
 /** The title with the matched letters in bold, in the theme's primary colour. */
 @Composable

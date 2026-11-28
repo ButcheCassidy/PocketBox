@@ -14,6 +14,7 @@ import io.github.butchecassidy.pocketbox.domain.model.MusicFolder
 import io.github.butchecassidy.pocketbox.domain.model.ReleaseType
 import io.github.butchecassidy.pocketbox.domain.model.SongSort
 import io.github.butchecassidy.pocketbox.domain.model.Track
+import io.github.butchecassidy.pocketbox.domain.sort.AlbumOrder
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
@@ -27,11 +28,13 @@ class LibraryRepository(db: PocketBoxDatabase, private val cpu: CoroutineDispatc
 
     // ---- Songs ----
 
-    fun songs(sort: SongSort): Flow<List<Track>> = when (sort) {
+    /** Every song by [sort]; each query returns the sort's default direction, flipped when asked. */
+    fun songs(sort: SongSort, descending: Boolean = sort.descendingByDefault): Flow<List<Track>> = when (sort) {
         SongSort.TITLE -> dao.songsByTitle()
         SongSort.ARTIST -> dao.songsByArtist()
         SongSort.RECENTLY_ADDED -> dao.songsByDateAdded()
-    }.tracks()
+        SongSort.SIZE -> dao.songsBySize()
+    }.tracks().map { if (descending != sort.descendingByDefault) it.asReversed() else it }
 
     val songCount: Flow<Int> = dao.songCount()
 
@@ -45,18 +48,21 @@ class LibraryRepository(db: PocketBoxDatabase, private val cpu: CoroutineDispatc
 
     // ---- Albums, singles and EPs ----
 
-    fun albums(sort: AlbumSort): Flow<List<Album>> = releases(sort, listOf(ReleaseType.ALBUM))
+    fun albums(sort: AlbumSort, descending: Boolean = sort.descendingByDefault): Flow<List<Album>> =
+        releases(sort, descending, listOf(ReleaseType.ALBUM))
 
-    fun singlesAndEps(sort: AlbumSort): Flow<List<Album>> = releases(sort, listOf(ReleaseType.SINGLE, ReleaseType.EP))
+    fun singlesAndEps(sort: AlbumSort, descending: Boolean = sort.descendingByDefault): Flow<List<Album>> =
+        releases(sort, descending, listOf(ReleaseType.SINGLE, ReleaseType.EP))
 
-    private fun releases(sort: AlbumSort, types: List<ReleaseType>): Flow<List<Album>> {
+    private fun releases(sort: AlbumSort, descending: Boolean, types: List<ReleaseType>): Flow<List<Album>> {
         val ordinals = types.map { it.ordinal }
         return when (sort) {
             AlbumSort.ARTIST_YEAR -> dao.albumsByArtistYear(ordinals)
             AlbumSort.TITLE -> dao.albumsByTitle(ordinals)
             AlbumSort.YEAR -> dao.albumsByYear(ordinals)
             AlbumSort.RECENTLY_ADDED -> dao.albumsByDateAdded(ordinals)
-        }.albums()
+            AlbumSort.SIZE -> dao.albumsBySize(ordinals)
+        }.albums().map { albums -> AlbumOrder.apply(albums, sort, descending) }
     }
 
     fun album(key: String): Flow<Album?> = dao.album(key).map { it?.toAlbum() }.flowOn(cpu)

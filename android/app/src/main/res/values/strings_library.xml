@@ -12,6 +12,8 @@
     <string name="recently_added">Recently added</string>
     <string name="grid_view">Grid view</string>
     <string name="list_view">List view</string>
+    <string name="sort_ascending">Ascending</string>
+    <string name="sort_descending">Descending</string>
     <plurals name="scanning">
         <item quantity="one">Scanning… %1$d song found</item>
         <item quantity="other">Scanning… %1$d songs found</item>

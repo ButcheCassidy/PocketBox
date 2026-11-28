@@ -39,12 +39,14 @@ Let's get this out of the way first, because it matters:
 - Playback speed and pitch, and a sleep timer (minutes or end of the song, with an optional fade-out)
 - ReplayGain from your tags (track or album mode, with a pre-amp)
 - A 10-band equalizer and bass boost, with built-in presets and your own saved ones
+- An optional **up-sampling** switch on the Equalizer screen: off by default; when on, Pocket Box converts each song to 48 or 96 kHz itself, with a high-quality filter, before Android gets it. It changes the format, not the music: it can't bring back detail an MP3 or AAC encoder removed.
 - Picks up exactly where you left off, even after a restart
 - Ducks or pauses for calls, pauses when headphones come out, and can resume when Bluetooth reconnects (off by default)
 - Lock screen, notification, Quick Settings and headphone controls; connected devices can browse your library
 
 ### Audio quality, shown honestly
-- **Source quality** for every file: codec, sample rate, bit depth, bitrate (constant, variable or average), channels, size and length, with a **Lossy**, **Lossless** or **Hi-Res Lossless** badge
+- **Source quality** for every file: codec, sample rate, bit depth, bitrate (constant, variable or average), channels, size and length, with a **Lossy**, **Lossless** or **Hi-Res Lossless** badge. 16-bit at 44.1 kHz is marked **CD quality**; lossless up to 48 kHz (16- or 24-bit) is **Lossless**; only lossless above 48 kHz is **Hi-Res Lossless**
+- 24-bit and higher files reach Android **at full resolution** (not cut to 16-bit) whenever speed and pitch are at 1× and up-sampling is off
 - **Output quality**: what's actually reaching your speaker, wired headphones, USB-C DAC or Bluetooth device, with the output sample rate and format where Android shares them
 - A **Resampled** indicator when the file's rate differs from the output's, with a short explanation of why that happens
 - An optional **bit-perfect mode for USB DACs** on Android 14 and later, with a clear status and a graceful fallback when a DAC or phone can't do it
@@ -68,10 +70,11 @@ Let's get this out of the way first, because it matters:
 - You choose all this on first launch, with a live preview of Now Playing
 
 ### A tidy library
-- **Albums**, **Singles & EPs**, **Songs**, **Artists**, **Playlists**, **Folders** and **Audiobooks**, in tabs you can reorder or hide; the app reopens on the tab you left
-- Albums sorted by album artist, then year, then title; each album lists its songs disc by disc, track by track
+- **Songs**, **Albums**, **Singles & EPs**, **Audiobooks**, **Playlists**, **Folders** and **Artists**, in tabs you can reorder or hide; the app reopens on the tab you left
+- Sort songs by title, artist, date added or file size, and albums by artist then year, title, year, date added or size, each ascending or descending; each album lists its songs disc by disc, track by track
+- Albums with no cover get a plain grey placeholder, and with album-art colours on, a neutral grey theme
 - Singles and EPs get their own shelf, from your tags or worked out from the track count and length, and you can override it
-- Every song in strict A–Z order, with letter headers and a fast-scroll letter rail
+- Songs by title get letter headers and a fast-scroll letter rail
 - Artist pages with their albums, singles & EPs and all their songs
 - Sorting that ignores case, accents and a leading "The", "A" or "An", and puts "Track 2" before "Track 10"
 - Compilations stay together under "Various Artists"
@@ -84,6 +87,7 @@ Let's get this out of the way first, because it matters:
 - The best matches come first: titles that start with what you typed, then titles with a word that does, and so on
 - Forgives small typos ("Beatels" still finds The Beatles)
 - Grouped into a top result, songs, albums, singles & EPs and artists, with filter chips
+- **Artist › Album** view: matches filed by artist, then album, then song; open each level right in the results, or jump to the full page
 - Your recent searches stay on the phone, and you can clear them
 
 ### Listening history that stays on your phone
@@ -118,6 +122,7 @@ Audiobooks get their own **Audiobooks** tab in the library. Add a folder of book
 - When you come back, Pocket Box asks **"Pick up where you left off?"** and offers **Continue**, or a jump to one of your latest bookmarks
 - Back 30 seconds and forward 30 seconds buttons, and chapters always play in order (no shuffle, no crossfade)
 - Playback speed works as usual, for those long trails
+- Optional **Skip silence** (Settings › Playback, or the speed sheet while a book plays) shortens long pauses in chapters; music is never changed
 
 #### How to add your audiobooks
 
@@ -235,7 +240,9 @@ Pocket Box can't reach the internet, reads only the folders you give it, treats 
 ## Known limitations
 
 - **Bluetooth codec details:** Android doesn't share which Bluetooth codec is in use with ordinary apps, so Pocket Box shows "Bluetooth: codec not exposed by Android" instead of guessing.
-- **Resampling:** Android's audio mixer usually runs at 48 kHz. A 44.1 kHz or hi-res file is resampled on the way out unless bit-perfect USB mode is active, and Pocket Box shows when that happens.
+- **Resampling:** Android mixes each output at one rate. The phone speaker usually runs at 48 kHz; a USB DAC or a Bluetooth codec such as LDAC can run higher (up to 24-bit, 96 kHz or more, depending on the device). A file at a different rate is converted on the way out unless bit-perfect USB mode is active, and Pocket Box shows when that happens.
+- **Up-sampling** and speed or pitch other than 1× send 24-bit files to Android as 16-bit, because Media3's processing works in 16-bit. With both off, 24-bit files go out at full resolution. Switching between the two briefly restarts the audio output.
+- **Skip silence** doesn't apply to 24-bit audiobook files while they play at full resolution.
 - **Bit-perfect mode** works only with USB DACs (and phones) that accept the file's exact format. While it's on, the equalizer, speed, pitch, ReplayGain and crossfade are switched off, because any of them would change the bits.
 - **ReplayGain** only turns songs down, never up, so nothing ever clips. Very quiet tracks aren't boosted.
 - **The integrity check** looks for things that shouldn't be in a music file. It can't prove a file is harmless, and it runs only the first time a song is added, not every time it plays.

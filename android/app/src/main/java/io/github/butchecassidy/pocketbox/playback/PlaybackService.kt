@@ -66,6 +66,10 @@ class PlaybackService : MediaLibraryService() {
     private lateinit var widgetPublisher: WidgetStatePublisher
     private val mixer = VolumeMixer { volume -> if (::exo.isInitialized) exo.volume = volume }
     private var settings = UserSettings()
+    private var audioSetup = AudioSetup.of(settings)
+
+    /** The main player's output-rate converter; each player gets its own (see [createPlayer]). */
+    private var outputRate = OutputRateProcessor()
     private var audioSessionId = C.AUDIO_SESSION_ID_UNSET
     private var saveJob: Job? = null
     private var errorsInARow = 0
@@ -80,11 +84,11 @@ class PlaybackService : MediaLibraryService() {
         val audioManager = getSystemService(AudioManager::class.java)
         audioSessionId = audioManager.generateAudioSessionId()
         browseTree = LibraryBrowseTree(container.library, container.playlists, container.history)
-        exo = createPlayer(bitPerfect = false)
+        exo = createPlayer(audioSetup)
         sleepTimer = SleepTimer({ exo }, mixer, scope)
         // Audiobook chapters never crossfade: words would be lost under the next chapter.
         val crossfadeSeconds = { if (settings.bitPerfect || MediaItems.bookKey(exo.currentMediaItem) != null) 0 else settings.crossfadeSeconds }
-        crossfader = Crossfader(this, { exo }, mixer, crossfadeSeconds, { mixer.replayGain }, scope)
+        crossfader = Crossfader(this, { exo }, mixer, crossfadeSeconds, { mixer.replayGain }, scope, { audioSetup })
         playCounter = PlayCountTracker({ exo }, scope) { trackId -> container.history.recordPlay(trackId) }
         bookProgress = BookProgressTracker({ exo }, scope, container.appScope, container.books::saveProgress)
         effects = AudioEffectsController(audioSessionId)
@@ -135,10 +139,13 @@ class PlaybackService : MediaLibraryService() {
         super.onDestroy()
     }
 
-    private fun createPlayer(bitPerfect: Boolean): ExoPlayer =
-        PlayerFactory.create(this, bitPerfect, settings.pauseOnDisconnect, audioSessionId, isMain = true).apply {
+    /** A fresh converter per player: a released player resets its own, which must not touch the new one. */
+    private fun createPlayer(setup: AudioSetup): ExoPlayer {
+        outputRate = OutputRateProcessor(setup.outputRateHz)
+        return PlayerFactory.create(this, setup.highResOutput, settings.pauseOnDisconnect, audioSessionId, isMain = true, outputRate).apply {
             setShuffleOrder(QueueShuffleOrder.startingAt(0, null))
         }
+    }
 
     private fun attachListeners(player: ExoPlayer) {
         player.addListener(serviceListener)
@@ -166,11 +173,22 @@ class PlaybackService : MediaLibraryService() {
         exo.prepare()
     }
 
-    /** Applies settings that affect playback. Switching bit-perfect mode rebuilds the player. */
+    /**
+     * Applies settings that affect playback. A change between full-resolution and processed output
+     * rebuilds the player; a new output rate reopens the audio output in place.
+     */
     private fun applySettings(new: UserSettings) {
-        val old = settings
         settings = new
-        if (new.bitPerfect != old.bitPerfect) rebuildPlayer(new.bitPerfect)
+        val oldSetup = audioSetup
+        val newSetup = AudioSetup.of(new)
+        audioSetup = newSetup
+        if (newSetup.highResOutput != oldSetup.highResOutput) {
+            rebuildPlayer(newSetup)
+        } else if (newSetup.outputRateHz != oldSetup.outputRateHz) {
+            outputRate.targetRateHz = newSetup.outputRateHz
+            crossfader.stop()
+            reopenAudioOutput()
+        }
         exo.setHandleAudioBecomingNoisy(new.pauseOnDisconnect)
         exo.playbackParameters = if (new.bitPerfect) {
             PlaybackParameters.DEFAULT
@@ -178,6 +196,7 @@ class PlaybackService : MediaLibraryService() {
             PlaybackParameters(new.playbackSpeed, new.playbackPitch)
         }
         updateReplayGain()
+        updateSkipSilence()
         effects.apply(new)
         container.outputMonitor.setBitPerfectRequested(new.bitPerfect)
         crossfader.schedule()
@@ -197,7 +216,13 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    /** Re-opens the audio output in place (same song, same position) so a new bit-perfect format applies. */
+    /** Silence skipping is for audiobook chapters only, never music, and off in bit-perfect mode. */
+    private fun updateSkipSilence() {
+        val wanted = settings.skipSilenceInBooks && !settings.bitPerfect && MediaItems.bookKey(exo.currentMediaItem) != null
+        if (exo.skipSilenceEnabled != wanted) exo.skipSilenceEnabled = wanted
+    }
+
+    /** Re-opens the audio output in place (same song, same position) so a new output format applies. */
     private fun reopenAudioOutput() {
         if (exo.mediaItemCount == 0) return
         val playWhenReady = exo.playWhenReady
@@ -206,13 +231,13 @@ class PlaybackService : MediaLibraryService() {
         exo.playWhenReady = playWhenReady
     }
 
-    /** Moves everything to a new player (bit-perfect needs a different audio output setup). */
-    private fun rebuildPlayer(bitPerfect: Boolean) {
+    /** Moves everything to a new player (full-resolution output needs a different audio output setup). */
+    private fun rebuildPlayer(setup: AudioSetup) {
         val old = exo
         crossfader.stop()
         val items = (0 until old.mediaItemCount).map(old::getMediaItemAt)
         val order = (old.shuffleOrder as? QueueShuffleOrder)?.sequence
-        val replacement = createPlayer(bitPerfect)
+        val replacement = createPlayer(setup)
         if (items.isNotEmpty()) {
             replacement.setMediaItems(items, old.currentMediaItemIndex, old.currentPosition)
             order?.takeIf { it.size == items.size }?.let { replacement.setShuffleOrder(QueueShuffleOrder(it)) }
@@ -243,6 +268,7 @@ class PlaybackService : MediaLibraryService() {
                 musicRepeatMode = null
             }
             updateReplayGain()
+            updateSkipSilence()
             saveQueueSoon()
         }
 

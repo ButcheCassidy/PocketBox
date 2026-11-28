@@ -20,19 +20,38 @@ enum class LibraryTab(val label: String) {
     PLAYLISTS("Playlists"),
     FOLDERS("Folders"),
     AUDIOBOOKS("Audiobooks"),
+    ;
+
+    companion object {
+        /** The order on a fresh install (and for anyone who never reordered): Songs first. */
+        val defaultOrder: List<LibraryTab> = listOf(SONGS, ALBUMS, SINGLES, AUDIOBOOKS, PLAYLISTS, FOLDERS, ARTISTS)
+    }
 }
 
-enum class AlbumSort(val label: String) {
-    ARTIST_YEAR("Artist, then year"),
-    TITLE("Title A–Z"),
-    YEAR("Year"),
-    RECENTLY_ADDED("Recently added"),
+/** Album sort keys. [descendingByDefault] is the direction picked when the user chooses this key. */
+enum class AlbumSort(val label: String, val descendingByDefault: Boolean) {
+    ARTIST_YEAR("Artist, then year", false),
+    TITLE("Title", false),
+    YEAR("Year", true),
+    RECENTLY_ADDED("Date added", true),
+    SIZE("Size", true),
 }
 
-enum class SongSort(val label: String) {
-    TITLE("Title A–Z"),
-    ARTIST("Artist"),
-    RECENTLY_ADDED("Recently added"),
+/** Song sort keys. [descendingByDefault] is the direction picked when the user chooses this key. */
+enum class SongSort(val label: String, val descendingByDefault: Boolean) {
+    TITLE("Title", false),
+    ARTIST("Artist", false),
+    RECENTLY_ADDED("Date added", true),
+    SIZE("Size", true),
+}
+
+/**
+ * The rate the up-sampling switch converts songs to before Android gets them. It changes the format
+ * only; it can't restore detail a lossy encoder removed.
+ */
+enum class UpsampleRate(val hz: Int) {
+    HZ_48000(48_000),
+    HZ_96000(96_000),
 }
 
 enum class ReplayGainMode { OFF, TRACK, ALBUM }
@@ -50,7 +69,7 @@ data class UserSettings(
     val nowPlayingStyle: NowPlayingStyle = NowPlayingStyle.BLURRED_ART,
     val gridColumns: Int = 0,
     val albumsAsGrid: Boolean = true,
-    val tabOrder: List<LibraryTab> = LibraryTab.entries,
+    val tabOrder: List<LibraryTab> = LibraryTab.defaultOrder,
     val hiddenTabs: Set<LibraryTab> = emptySet(),
     val showRecentlyPlayed: Boolean = true,
     val showMostPlayed: Boolean = true,
@@ -58,7 +77,9 @@ data class UserSettings(
     val hapticsEnabled: Boolean = true,
     // Library
     val albumSort: AlbumSort = AlbumSort.ARTIST_YEAR,
+    val albumSortDescending: Boolean = AlbumSort.ARTIST_YEAR.descendingByDefault,
     val songSort: SongSort = SongSort.TITLE,
+    val songSortDescending: Boolean = SongSort.TITLE.descendingByDefault,
     val minTrackSeconds: Int = 0,
     // Playback
     val crossfadeSeconds: Int = 0,
@@ -70,6 +91,11 @@ data class UserSettings(
     val playbackSpeed: Float = 1f,
     val playbackPitch: Float = 1f,
     val bitPerfect: Boolean = false,
+    /** The up-sampling switch (Equalizer screen). Off means no conversion at all. */
+    val upsampling: Boolean = false,
+    val upsampleRate: UpsampleRate = UpsampleRate.HZ_48000,
+    /** Skip silent stretches in audiobook chapters (never in music). */
+    val skipSilenceInBooks: Boolean = false,
     // Audio effects
     val eqEnabled: Boolean = false,
     val eqBandsDb: List<Float> = List(EQ_BANDS) { 0f },
@@ -80,6 +106,9 @@ data class UserSettings(
     // First run
     val onboardingDone: Boolean = false,
 ) {
+    /** The rate up-sampling converts to: null when the switch is off, or bit-perfect output overrides it. */
+    val effectiveOutputRateHz: Int? get() = if (upsampling && !bitPerfect) upsampleRate.hz else null
+
     /** Visible tabs in the user's order; never empty, so the library always has something to show. */
     val visibleTabs: List<LibraryTab> get() = tabOrder.filterNot { it in hiddenTabs }.ifEmpty { listOf(LibraryTab.SONGS) }
 

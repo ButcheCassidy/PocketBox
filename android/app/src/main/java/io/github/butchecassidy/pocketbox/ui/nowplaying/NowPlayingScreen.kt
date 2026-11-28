@@ -164,9 +164,17 @@ fun NowPlayingScreen(onCollapse: () -> Unit, sharedScope: SharedTransitionScope,
     when (sheet) {
         NowPlayingSheet.QUEUE -> QueueSheet(onDismiss = { sheet = null }, onSaveAsPlaylist = vm::saveQueueAsPlaylist)
         NowPlayingSheet.LYRICS -> LyricsSheet(lyrics, position, player::seekTo, lyricOffset, vm::nudgeLyrics, vm::resetLyricsTiming) { sheet = null }
-        NowPlayingSheet.QUALITY -> QualitySheet(track, output) { sheet = null }
+        NowPlayingSheet.QUALITY -> QualitySheet(track, output, settings) { sheet = null }
         NowPlayingSheet.SLEEP -> SleepTimerSheet(vm) { sheet = null }
-        NowPlayingSheet.SPEED -> SpeedSheet(settings.playbackSpeed, settings.playbackPitch, settings.bitPerfect, vm::setSpeedAndPitch) { sheet = null }
+        NowPlayingSheet.SPEED -> SpeedSheet(
+            settings.playbackSpeed,
+            settings.playbackPitch,
+            settings.bitPerfect,
+            vm::setSpeedAndPitch,
+            onDismiss = { sheet = null },
+            skipSilence = settings.skipSilenceInBooks.takeIf { state.bookKey != null },
+            onSkipSilence = vm::setSkipSilenceInBooks,
+        )
         null -> Unit
     }
 }

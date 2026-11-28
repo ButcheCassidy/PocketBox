@@ -91,6 +91,10 @@ class NowPlayingViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { container.settings.update { it.copy(playbackSpeed = speed, playbackPitch = pitch) } }
     }
 
+    fun setSkipSilenceInBooks(enabled: Boolean) {
+        viewModelScope.launch { container.settings.update { it.copy(skipSilenceInBooks = enabled) } }
+    }
+
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
     }

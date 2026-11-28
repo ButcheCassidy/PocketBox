@@ -6,8 +6,10 @@ import io.github.butchecassidy.pocketbox.domain.model.Album
 import io.github.butchecassidy.pocketbox.domain.model.Artist
 import io.github.butchecassidy.pocketbox.domain.model.Track
 import io.github.butchecassidy.pocketbox.domain.search.Fuzzy
+import io.github.butchecassidy.pocketbox.domain.search.ArtistBranch
 import io.github.butchecassidy.pocketbox.domain.search.MatchTier
 import io.github.butchecassidy.pocketbox.domain.search.SearchText
+import io.github.butchecassidy.pocketbox.domain.search.SearchTree
 import io.github.butchecassidy.pocketbox.domain.sort.SortKeys
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
@@ -34,6 +36,8 @@ data class SearchResults(
     val singles: List<Album> = emptyList(),
     val artists: List<Artist> = emptyList(),
     val closeMatches: List<Track> = emptyList(),
+    /** The same matches filed Artist › Album › Song (hierarchical search). */
+    val tree: List<ArtistBranch> = emptyList(),
 ) {
     val isEmpty: Boolean get() = songs.isEmpty() && albums.isEmpty() && singles.isEmpty() && artists.isEmpty() && closeMatches.isEmpty()
 }
@@ -71,6 +75,10 @@ class SearchRepository(
         val artistsByKey = library.artistsByKeys(artistKeys.map { it.first }).associateBy { it.key }
         val artists = artistKeys.mapNotNull { artistsByKey[it.first] }
 
+        val treeTracks = ranked.map { it.track }
+        val treeAlbums = library.albumsByKeys(treeTracks.map { it.albumKey }).associateBy { it.key }
+        val treeArtists = library.artistsByKeys(treeTracks.map { it.artistKey }.distinct()).associateBy { it.key }
+
         SearchResults(
             query = query,
             tokens = tokens,
@@ -80,6 +88,7 @@ class SearchRepository(
             singles = singles,
             artists = artists,
             closeMatches = closeMatches(query, tracks.mapTo(HashSet()) { it.id }),
+            tree = SearchTree.build(treeTracks, treeAlbums, treeArtists),
         )
     }
 

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Strict 1.0.0. See LICENSE.
 package io.github.butchecassidy.pocketbox.ui.search
 
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.butchecassidy.pocketbox.data.repo.SearchResults
@@ -17,8 +18,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** Which result groups to show. */
-enum class SearchFilter { ALL, SONGS, ALBUMS, ARTISTS }
+/** Which result groups to show. [BY_ARTIST] is hierarchical search: Artist › Album › Song. */
+enum class SearchFilter { ALL, SONGS, ALBUMS, ARTISTS, BY_ARTIST }
 
 /** Results update on every keystroke (60 ms debounce); a newer query cancels the older one. */
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
@@ -35,7 +36,17 @@ class SearchViewModel(private val container: AppContainer) : ViewModel() {
     val recentSearches: StateFlow<List<String>> = container.history.recentSearches
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
+    /** Open branches in hierarchical search; a new query starts with everything closed. */
+    private val expanded = mutableStateMapOf<String, Boolean>()
+
+    fun isExpanded(key: String): Boolean = expanded[key] == true
+
+    fun toggleExpanded(key: String) {
+        expanded[key] = !isExpanded(key)
+    }
+
     fun onQueryChanged(text: String) {
+        if (text != query.value) expanded.clear()
         query.value = text
     }
 

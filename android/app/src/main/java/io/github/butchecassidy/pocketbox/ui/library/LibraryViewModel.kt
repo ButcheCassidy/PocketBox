@@ -54,14 +54,16 @@ class LibraryViewModel(private val container: AppContainer) : ViewModel() {
 
     private val settingsFlow = container.settings.settings
 
-    val albums: StateFlow<ImmutableList<Album>> = settingsFlow.map { it.albumSort }.distinctUntilChanged()
-        .flatMapLatest { library.albums(it) }.immutable()
+    private val albumOrder = settingsFlow.map { it.albumSort to it.albumSortDescending }.distinctUntilChanged()
 
-    val singles: StateFlow<ImmutableList<Album>> = settingsFlow.map { it.albumSort }.distinctUntilChanged()
-        .flatMapLatest { library.singlesAndEps(it) }.immutable()
+    val albums: StateFlow<ImmutableList<Album>> = albumOrder
+        .flatMapLatest { (sort, descending) -> library.albums(sort, descending) }.immutable()
 
-    val songs: StateFlow<SongSections> = settingsFlow.map { it.songSort }.distinctUntilChanged()
-        .flatMapLatest { sort -> library.songs(sort).map { tracks -> sections(tracks, sort) } }
+    val singles: StateFlow<ImmutableList<Album>> = albumOrder
+        .flatMapLatest { (sort, descending) -> library.singlesAndEps(sort, descending) }.immutable()
+
+    val songs: StateFlow<SongSections> = settingsFlow.map { it.songSort to it.songSortDescending }.distinctUntilChanged()
+        .flatMapLatest { (sort, descending) -> library.songs(sort, descending).map { tracks -> sections(tracks, sort) } }
         .flowOn(container.cpu)
         .stateIn(viewModelScope, started, SongSections())
 
@@ -86,9 +88,9 @@ class LibraryViewModel(private val container: AppContainer) : ViewModel() {
     val tabs: StateFlow<ImmutableList<LibraryTab>?> = settingsFlow.map { it.visibleTabs.toImmutableList() }
         .distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    /** The tab to reopen on: the last one used, or Albums on the very first launch. */
+    /** The tab to reopen on: the last one used, or the first tab on the very first launch. */
     val initialTab: StateFlow<LibraryTab?> = combine(container.settings.lastTab, tabs) { last, visible ->
-        if (visible == null) null else last?.takeIf { it in visible } ?: visible.firstOrNull { it == LibraryTab.ALBUMS } ?: visible.first()
+        if (visible == null) null else last?.takeIf { it in visible } ?: visible.first()
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun onTabSelected(tab: LibraryTab) {
@@ -103,10 +105,20 @@ class LibraryViewModel(private val container: AppContainer) : ViewModel() {
 
     fun setAlbumsAsGrid(grid: Boolean) = viewModelScope.launch { container.settings.update { it.copy(albumsAsGrid = grid) } }
 
-    fun setAlbumSort(sort: AlbumSort) =
-        viewModelScope.launch { container.settings.update { it.copy(albumSort = sort) } }
+    /** Picking a sort also picks its usual direction (newest, largest and latest first; names A–Z). */
+    fun setAlbumSort(sort: AlbumSort) = viewModelScope.launch {
+        container.settings.update { it.copy(albumSort = sort, albumSortDescending = sort.descendingByDefault) }
+    }
 
-    fun setSongSort(sort: SongSort) = viewModelScope.launch { container.settings.update { it.copy(songSort = sort) } }
+    fun setAlbumSortDescending(descending: Boolean) =
+        viewModelScope.launch { container.settings.update { it.copy(albumSortDescending = descending) } }
+
+    fun setSongSort(sort: SongSort) = viewModelScope.launch {
+        container.settings.update { it.copy(songSort = sort, songSortDescending = sort.descendingByDefault) }
+    }
+
+    fun setSongSortDescending(descending: Boolean) =
+        viewModelScope.launch { container.settings.update { it.copy(songSortDescending = descending) } }
 
     /** Re-grants a folder whose access was lost, then rescans. */
     fun regrant(uri: Uri) = container.appScope.launch {

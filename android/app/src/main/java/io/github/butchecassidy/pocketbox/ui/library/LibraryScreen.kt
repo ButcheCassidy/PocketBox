@@ -35,6 +35,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.LoadingIndicator
@@ -178,6 +179,8 @@ private fun LibraryMenu(open: Boolean, onDismiss: () -> Unit, current: LibraryTa
                     onClick = { vm.setAlbumSort(sort); onDismiss() },
                 )
             }
+            SortDirectionItems(settings.albumSortDescending, onPick = { vm.setAlbumSortDescending(it); onDismiss() })
+            HorizontalDivider()
             DropdownMenuItem(
                 text = { Text(stringResource(if (settings.albumsAsGrid) R.string.list_view else R.string.grid_view)) },
                 leadingIcon = { Icon(painterResource(if (settings.albumsAsGrid) R.drawable.ic_view_list else R.drawable.ic_grid_view), null) },
@@ -192,11 +195,26 @@ private fun LibraryMenu(open: Boolean, onDismiss: () -> Unit, current: LibraryTa
                     onClick = { vm.setSongSort(sort); onDismiss() },
                 )
             }
+            SortDirectionItems(settings.songSortDescending, onPick = { vm.setSongSortDescending(it); onDismiss() })
+            HorizontalDivider()
         }
         DropdownMenuItem(text = { Text(stringResource(R.string.favorites)) }, onClick = { onDismiss(); navigator.go(Routes.FAVORITES) })
         DropdownMenuItem(text = { Text(stringResource(R.string.genres)) }, onClick = { onDismiss(); navigator.go(Routes.facets(FacetType.GENRE)) })
         DropdownMenuItem(text = { Text(stringResource(R.string.years)) }, onClick = { onDismiss(); navigator.go(Routes.facets(FacetType.YEAR)) })
         DropdownMenuItem(text = { Text(stringResource(R.string.composers)) }, onClick = { onDismiss(); navigator.go(Routes.facets(FacetType.COMPOSER)) })
+    }
+}
+
+/** Ascending / Descending for the current sort, below a divider, checked like the sort keys. */
+@Composable
+private fun SortDirectionItems(descending: Boolean, onPick: (Boolean) -> Unit) {
+    HorizontalDivider()
+    listOf(false to R.string.sort_ascending, true to R.string.sort_descending).forEach { (value, label) ->
+        DropdownMenuItem(
+            text = { Text(stringResource(label)) },
+            trailingIcon = { if (descending == value) Icon(painterResource(R.drawable.ic_check), null) },
+            onClick = { onPick(value) },
+        )
     }
 }
 
@@ -356,7 +374,7 @@ private fun EmptyLibrary() {
     )
 }
 
-/** Every song, strictly A–Z, with sticky letter headers and a fast-scroll letter rail. */
+/** Every song in the chosen order; sorted by title it gets sticky letter headers and a fast-scroll letter rail. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SongsTab(vm: LibraryViewModel) {
