@@ -219,12 +219,13 @@ After that, GrapheneOS may offer temporary extended support releases, but they c
 ## Saddle up
 
 1. Go to this repository's **Releases** page and download the latest `PocketBox-x.y.z.apk` and its `.sha256` file.
-2. Check the download wasn't damaged or swapped. On a computer:
-   ```bash
-   sha256sum -c PocketBox-x.y.z.apk.sha256
-   ```
-   It should print `OK`.
-3. Copy the APK to your phone and open it. On GrapheneOS, Android asks you to allow installs from the app you opened it with; allow it for that one app.
+2. Check the download wasn't damaged or swapped. In a terminal, in the download folder:
+   - Linux: `sha256sum -c PocketBox-x.y.z.apk.sha256`
+   - macOS: `shasum -a 256 -c PocketBox-x.y.z.apk.sha256`
+   - Windows (PowerShell): `Get-FileHash PocketBox-x.y.z.apk`, then compare the hash with the one in the `.sha256` file
+
+   Linux and macOS should print `OK`.
+3. Copy the APK to your phone and open it there. Don't open it on the computer: an APK is a special kind of ZIP file, so a Mac tries to unpack it and says "decompression failed". That's normal, and the file is fine. On GrapheneOS, Android asks you to allow installs from the app you opened it with; allow it for that one app.
 4. Open Pocket Box, pick your music folders, choose a look, and you're done.
 
 Updates install over the old version as long as they're signed with the same key.
@@ -253,7 +254,7 @@ Each release also has a `SHA256SUMS.txt` that covers the APK and the source-code
 sha256sum -c SHA256SUMS.txt --ignore-missing
 ```
 
-Every file you downloaded should print `OK`.
+(On macOS use `shasum -a 256 -c SHA256SUMS.txt` instead.) Every file you downloaded should print `OK`.
 
 ## Building from source
 
