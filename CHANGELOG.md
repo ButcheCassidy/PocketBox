@@ -2,6 +2,28 @@
 
 All notable changes to Pocket Box are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-11-28
+
+Installs over 1.1.0 and keeps your library, playlists, history and settings.
+
+### Added
+- Up-sampling switch on the Equalizer screen (off by default). When on, Pocket Box converts each song to 48 or 96 kHz with a high-quality filter before Android gets it. Audio quality shows the song's rate, the output rate, and whether a conversion happened. Bit-perfect USB mode overrides it. It changes the format, not the music.
+- Artist › Album search: search results filed by artist, then album, then song, opened step by step without leaving search.
+- Sort by date added or file size, ascending or descending, for songs and albums.
+- Skip silence for audiobooks (Settings › Playback, or the speed sheet while a book plays). Music is never changed.
+- "CD quality" label for lossless 16-bit, 44.1 kHz files.
+- The build now fails if the app ever asks for network access.
+
+### Changed
+- New default tab order: Songs, Albums, Singles & EPs, Audiobooks, Playlists, Folders, Artists. If you reordered your tabs before, your order is kept.
+- 24-bit and higher files now reach Android at full resolution instead of being cut to 16-bit, whenever speed and pitch are at 1× and up-sampling is off.
+- Cover art inside Ogg, Matroska or MP4 files is never treated as video: Pocket Box only ever creates audio players.
+
+### Fixed
+- The Hi-Res badge showed on almost everything. It now follows sample rate: lossless up to 48 kHz (16- or 24-bit) is Lossless, only above 48 kHz is Hi-Res Lossless. Songs and albums already in your library are re-filed on update.
+- ALAC files could play silently on some phones (reported on a Pixel 9). ALAC now uses Android's software decoder first, and falls back to another decoder if one fails.
+- Albums with no cover showed odd colours. The placeholder is now plain grey, and with album-art colours on, a missing, empty, damaged or colourless cover gives a neutral grey theme.
+
 ## [1.1.0] - 2026-11-11
 
 Installs over 1.0.0 and keeps your library, playlists, history and settings.

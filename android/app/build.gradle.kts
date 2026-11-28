@@ -1,5 +1,6 @@
 // Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Strict 1.0.0. See LICENSE.
 
+import com.android.build.api.artifact.SingleArtifact
 import java.util.Properties
 
 plugins {
@@ -38,8 +39,8 @@ android {
         applicationId = "io.github.butchecassidy.pocketbox"
         minSdk = 34
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.1.0"
+        versionCode = 4
+        versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Every supported Pixel (8 and later) is 64-bit only.
         ndk { abiFilters += "arm64-v8a" }
@@ -98,6 +99,12 @@ android {
 
     packaging {
         resources.excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "DebugProbesKt.bin", "/META-INF/*.version")
+    }
+
+    // Media3's extractors (tested on the JVM against real files) read android.os.Build; the stub
+    // returns defaults instead of throwing. Only affects unit tests, never the app.
+    testOptions {
+        unitTests.isReturnDefaultValues = true
     }
 
     lint {
@@ -170,4 +177,38 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
+}
+
+/**
+ * Fails the build if the final (merged) manifest ever asks for network access, whichever library
+ * tries to add it. Runs before every assemble, locally and anywhere else the app is built.
+ */
+abstract class NoNetworkPermissionCheck : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val manifest: RegularFileProperty
+
+    @get:OutputFile
+    abstract val report: RegularFileProperty
+
+    @TaskAction
+    fun check() {
+        val forbidden = Regex("""<uses-permission[^>]*android:name="android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)"""")
+        val found = forbidden.findAll(manifest.get().asFile.readText()).map { it.groupValues[1] }.toList()
+        if (found.isNotEmpty()) {
+            throw GradleException("Pocket Box must never go online, but the merged manifest requests: ${found.joinToString()}")
+        }
+        report.get().asFile.writeText("No network permission in the merged manifest.\n")
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val name = variant.name.replaceFirstChar { it.uppercase() }
+        val check = tasks.register<NoNetworkPermissionCheck>("check${name}NoNetworkPermission") {
+            manifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+            report.set(layout.buildDirectory.file("reports/no-network-permission/${variant.name}.txt"))
+        }
+        tasks.matching { it.name == "assemble$name" || it.name == "check" }.configureEach { dependsOn(check) }
+    }
 }

@@ -50,20 +50,29 @@ data class AudioQuality(
     val durationMs: Long,
 ) {
     val qualityClass: QualityClass? get() = QualityClassifier.classify(codec, sampleRateHz, bitDepth)
+
+    val isCdQuality: Boolean get() = QualityClassifier.isCdQuality(codec, sampleRateHz, bitDepth)
 }
 
-/** Lossy / Lossless / Hi-Res classification (Hi-Res = lossless at 24-bit or above, or above 48 kHz). */
+/**
+ * Lossy / Lossless / Hi-Res classification, by sample rate:
+ * - 16-bit at 44.1 kHz is CD quality, and counts as Lossless.
+ * - 16- or 24-bit at up to 48 kHz is Lossless.
+ * - Above 48 kHz (88.2, 96, 176.4, 192 kHz…) is Hi-Res Lossless.
+ * Bit depth alone never makes a file Hi-Res, so a 24-bit 44.1 or 48 kHz file is Lossless.
+ */
 object QualityClassifier {
-    private const val HI_RES_MIN_BIT_DEPTH = 24
     private const val HI_RES_ABOVE_SAMPLE_RATE = 48_000
+    private const val CD_SAMPLE_RATE = 44_100
+    private const val CD_BIT_DEPTH = 16
 
     fun classify(codec: AudioCodec, sampleRateHz: Int?, bitDepth: Int?): QualityClass? = when (codec.isLossless) {
         null -> null
         false -> QualityClass.LOSSY
-        true -> if ((bitDepth ?: 0) >= HI_RES_MIN_BIT_DEPTH || (sampleRateHz ?: 0) > HI_RES_ABOVE_SAMPLE_RATE) {
-            QualityClass.HI_RES_LOSSLESS
-        } else {
-            QualityClass.LOSSLESS
-        }
+        true -> if ((sampleRateHz ?: 0) > HI_RES_ABOVE_SAMPLE_RATE) QualityClass.HI_RES_LOSSLESS else QualityClass.LOSSLESS
     }
+
+    /** Exactly the CD format: lossless, 16-bit, 44.1 kHz. */
+    fun isCdQuality(codec: AudioCodec, sampleRateHz: Int?, bitDepth: Int?): Boolean =
+        codec.isLossless == true && sampleRateHz == CD_SAMPLE_RATE && bitDepth == CD_BIT_DEPTH
 }

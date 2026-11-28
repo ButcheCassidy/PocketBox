@@ -6,6 +6,8 @@ import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * The on-device library database. It is never backed up or transferred (see data_extraction_rules.xml).
@@ -33,9 +35,10 @@ import androidx.room.RoomDatabase
         BookProgressEntity::class,
         BookmarkEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
     // 1 → 2: audiobook folders, bookmarks and listening progress, lyrics timing. Only adds; keeps everything.
+    // 2 → 3: no schema change; re-files quality badges under the new Hi-Res rule (see MIGRATION_2_3).
     autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class PocketBoxDatabase : RoomDatabase() {
@@ -49,6 +52,22 @@ abstract class PocketBoxDatabase : RoomDatabase() {
         private const val NAME = "pocketbox.db"
 
         fun create(context: Context): PocketBoxDatabase =
-            Room.databaseBuilder(context.applicationContext, PocketBoxDatabase::class.java, NAME).build()
+            Room.databaseBuilder(context.applicationContext, PocketBoxDatabase::class.java, NAME)
+                .addMigrations(MIGRATION_2_3)
+                .build()
+
+        /**
+         * Hi-Res now means above 48 kHz only (24-bit at 44.1 or 48 kHz is Lossless). Songs and albums
+         * saved with the old rule are re-filed in place; nothing else changes. Ordinals: 1 Lossless, 2 Hi-Res.
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("UPDATE tracks SET qualityClass = 1 WHERE qualityClass = 2 AND (sampleRate IS NULL OR sampleRate <= 48000)")
+                db.execSQL(
+                    "UPDATE albums SET bestQuality = (SELECT MAX(t.qualityClass) FROM tracks t " +
+                        "WHERE t.albumKey = albums.albumKey AND t.isHidden = 0 AND t.isAudiobook = 0) WHERE bestQuality = 2",
+                )
+            }
+        }
     }
 }

@@ -35,6 +35,7 @@
     <string name="badge_lossless">Lossless</string>
     <string name="badge_hires">Hi-Res</string>
     <string name="badge_hires_lossless">Hi-Res Lossless</string>
+    <string name="cd_quality">CD quality (16-bit, 44.1 kHz)</string>
 
     <!-- Song and album actions -->
     <string name="action_play_next">Play next</string>

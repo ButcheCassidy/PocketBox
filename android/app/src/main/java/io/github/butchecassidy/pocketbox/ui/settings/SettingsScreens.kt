@@ -57,6 +57,7 @@ import io.github.butchecassidy.pocketbox.domain.audio.EqPresets
 import io.github.butchecassidy.pocketbox.domain.model.LibraryRoot
 import io.github.butchecassidy.pocketbox.domain.model.LibraryTab
 import io.github.butchecassidy.pocketbox.domain.model.NowPlayingStyle
+import io.github.butchecassidy.pocketbox.domain.model.UpsampleRate
 import io.github.butchecassidy.pocketbox.domain.model.ReplayGainMode
 import io.github.butchecassidy.pocketbox.domain.model.UserSettings
 import io.github.butchecassidy.pocketbox.ui.Format
@@ -340,6 +341,13 @@ private fun PlaybackSettings() {
         onChange = { value -> update { it.copy(crossfadeSeconds = value.toInt()) } },
         enabled = !settings.bitPerfect,
     )
+    SwitchRow(
+        stringResource(R.string.skip_silence_books),
+        settings.skipSilenceInBooks,
+        { on -> update { it.copy(skipSilenceInBooks = on) } },
+        body = stringResource(if (settings.bitPerfect) R.string.skip_silence_bit_perfect else R.string.skip_silence_books_body),
+        enabled = !settings.bitPerfect,
+    )
     SwitchRow(stringResource(R.string.confirm_queue_replace), settings.confirmQueueReplace, { on -> update { it.copy(confirmQueueReplace = on) } })
     SwitchRow(stringResource(R.string.pause_on_disconnect), settings.pauseOnDisconnect, { on -> update { it.copy(pauseOnDisconnect = on) } })
     SwitchRow(
@@ -506,6 +514,24 @@ fun EqualizerScreen() {
             onChange = { value -> update { it.copy(bassBoost = value) } },
             enabled = !settings.bitPerfect,
         )
+        // Up-sampling: one switch. Off means Pocket Box doesn't convert anything.
+        SectionHeader(stringResource(R.string.output_rate))
+        SwitchRow(
+            stringResource(R.string.upsampling_switch),
+            settings.upsampling,
+            { on -> update { it.copy(upsampling = on) } },
+            body = stringResource(if (settings.bitPerfect) R.string.output_rate_bit_perfect else R.string.output_rate_body),
+            enabled = !settings.bitPerfect,
+        )
+        ChoiceRow(
+            stringResource(R.string.upsample_rate),
+            listOf(
+                UpsampleRate.HZ_48000 to stringResource(R.string.output_rate_48),
+                UpsampleRate.HZ_96000 to stringResource(R.string.output_rate_96),
+            ),
+            settings.upsampleRate,
+            enabled = settings.upsampling && !settings.bitPerfect,
+        ) { rate -> update { it.copy(upsampleRate = rate) } }
     }
     if (saving) {
         var name by rememberSaveable { mutableStateOf("") }

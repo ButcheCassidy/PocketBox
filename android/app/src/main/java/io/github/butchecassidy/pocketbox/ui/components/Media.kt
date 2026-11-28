@@ -50,11 +50,11 @@ import io.github.butchecassidy.pocketbox.ui.LocalAppContainer
 import io.github.butchecassidy.pocketbox.ui.theme.LocalArtShape
 import io.github.butchecassidy.pocketbox.ui.theme.LocalSizes
 import io.github.butchecassidy.pocketbox.ui.theme.LocalSpacing
-import kotlin.math.absoluteValue
 
 /**
- * Album art at a fixed size, decoded at that size from the shared cache. When there is no art, a
- * generated placeholder takes exactly the same size, shape and position, so nothing ever jumps.
+ * Album art at a fixed size, decoded at that size from the shared cache. When there is no art (or it
+ * can't be read), a neutral placeholder takes exactly the same size, shape and position, so nothing
+ * ever jumps. [placeholderKey] is kept for callers; the placeholder no longer varies by album.
  */
 @Composable
 fun ArtImage(
@@ -70,12 +70,10 @@ fun ArtImage(
     val bitmap by produceState(art?.let { repository.cached(it, px) }, art, px) {
         if (art == null) value = null else if (value == null) value = repository.load(art, px)
     }
+    // Missing, empty or unreadable art gets one neutral placeholder, never a colour guessed per album.
     val colors = MaterialTheme.colorScheme
-    val (container, onContainer) = when (placeholderKey.hashCode().absoluteValue % 3) {
-        0 -> colors.primaryContainer to colors.onPrimaryContainer
-        1 -> colors.secondaryContainer to colors.onSecondaryContainer
-        else -> colors.tertiaryContainer to colors.onTertiaryContainer
-    }
+    val container = colors.surfaceContainerHighest
+    val onContainer = colors.onSurfaceVariant
     Box(modifier.clip(shape).background(container), contentAlignment = Alignment.Center) {
         val image = bitmap
         if (image != null) {
@@ -207,12 +205,19 @@ fun artistCounts(releases: Int, songs: Int): String =
     pluralStringResource(R.plurals.release_count, releases, releases) + " · " + pluralStringResource(R.plurals.song_count, songs, songs)
 
 @Composable
-fun ArtistRow(artist: Artist, subtitle: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ArtistRow(
+    artist: Artist,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
+) {
     val size = LocalSizes.current.artistImage
     ListItem(
         headlineContent = { Text(artist.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = { Text(subtitle, maxLines = 1) },
         leadingContent = { ArtImage(artist.art, size, artist.key, Modifier.size(size), shape = CircleShape) },
+        trailingContent = trailing,
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0f)),
         modifier = modifier.combinedClickable(onClick = onClick, role = Role.Button),
     )
@@ -221,7 +226,13 @@ fun ArtistRow(artist: Artist, subtitle: String, onClick: () -> Unit, modifier: M
 /** The one album row, for list view and artist pages. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun AlbumRow(album: Album, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
+fun AlbumRow(
+    album: Album,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
+) {
     val size = LocalSizes.current.rowArt
     val year = album.year
     ListItem(
@@ -238,6 +249,7 @@ fun AlbumRow(album: Album, onClick: () -> Unit, onLongClick: () -> Unit, modifie
             }
         },
         leadingContent = { ArtImage(album.art, size, album.key, Modifier.size(size)) },
+        trailingContent = trailing,
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0f)),
         modifier = modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button),
     )

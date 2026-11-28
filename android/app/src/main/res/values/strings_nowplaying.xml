@@ -40,5 +40,13 @@
     <string name="bt_codec">Bluetooth codec</string>
     <string name="bt_codec_not_exposed">Bluetooth: codec not exposed by Android</string>
     <string name="resampled_title">Why \"Resampled\"?</string>
-    <string name="resampled_body">Android mixes everything it plays at one rate, often 48 kHz. When a song uses a different rate, such as 44.1 kHz from a CD, Android converts it before it reaches your headphones. That\'s normal and usually inaudible. A USB DAC with bit-perfect mode on avoids it.</string>
+    <string name="resampled_body">Android mixes each output at one rate: the phone speaker usually runs at 48 kHz, while a USB DAC or a Bluetooth codec such as LDAC can run higher (up to 24-bit, 96 kHz or more, depending on the device). When a song uses a different rate, such as 44.1 kHz from a CD, it\'s converted on the way out, by Android or by Pocket Box\'s up-sampling setting. That\'s normal and usually inaudible. A USB DAC with bit-perfect mode on avoids it.</string>
+    <string name="output_rate_row">Up-sampling</string>
+    <string name="output_rate_status_off">Off (device default)</string>
+    <string name="output_rate_status_bit_perfect">Off: bit-perfect output overrides it</string>
+    <string name="output_rate_status_not_needed">Not needed: the song is already %1$s</string>
+    <string name="output_rate_status_converted">Converted in Pocket Box: %1$s → %2$s</string>
+    <string name="output_rate_status_pending">Set to %1$s; shown once the song plays</string>
+    <string name="skip_silence_short">Skip silence</string>
+    <string name="skip_silence_short_body">Shortens long pauses in audiobook chapters. Music is never changed.</string>
 </resources>

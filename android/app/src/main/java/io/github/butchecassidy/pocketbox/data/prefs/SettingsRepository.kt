@@ -25,7 +25,9 @@ import io.github.butchecassidy.pocketbox.domain.model.NowPlayingStyle
 import io.github.butchecassidy.pocketbox.domain.model.ReplayGainMode
 import io.github.butchecassidy.pocketbox.domain.model.ScrollPosition
 import io.github.butchecassidy.pocketbox.domain.model.SongSort
+import io.github.butchecassidy.pocketbox.domain.model.TabOrder
 import io.github.butchecassidy.pocketbox.domain.model.ThemeMode
+import io.github.butchecassidy.pocketbox.domain.model.UpsampleRate
 import io.github.butchecassidy.pocketbox.domain.model.UserSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -120,6 +122,8 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
 
     private fun toSettings(p: Preferences): UserSettings {
         val d = UserSettings()
+        val albumSort = enumOrNull<AlbumSort>(p[Keys.albumSort]) ?: d.albumSort
+        val songSort = enumOrNull<SongSort>(p[Keys.songSort]) ?: d.songSort
         return UserSettings(
             themeMode = enumOrNull<ThemeMode>(p[Keys.themeMode]) ?: d.themeMode,
             amoledBlack = p[Keys.amoledBlack] ?: d.amoledBlack,
@@ -135,8 +139,11 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             showMostPlayed = p[Keys.showMostPlayed] ?: d.showMostPlayed,
             showRecentlyAdded = p[Keys.showRecentlyAdded] ?: d.showRecentlyAdded,
             hapticsEnabled = p[Keys.haptics] ?: d.hapticsEnabled,
-            albumSort = enumOrNull<AlbumSort>(p[Keys.albumSort]) ?: d.albumSort,
-            songSort = enumOrNull<SongSort>(p[Keys.songSort]) ?: d.songSort,
+            albumSort = albumSort,
+            // Older versions had no direction: each sort keeps the direction it always had.
+            albumSortDescending = p[Keys.albumSortDescending] ?: albumSort.descendingByDefault,
+            songSort = songSort,
+            songSortDescending = p[Keys.songSortDescending] ?: songSort.descendingByDefault,
             minTrackSeconds = (p[Keys.minTrackSeconds] ?: d.minTrackSeconds).coerceIn(0, MAX_MIN_TRACK_SECONDS),
             crossfadeSeconds = (p[Keys.crossfade] ?: d.crossfadeSeconds).coerceIn(0, UserSettings.MAX_CROSSFADE_SECONDS),
             confirmQueueReplace = p[Keys.confirmQueueReplace] ?: d.confirmQueueReplace,
@@ -147,6 +154,9 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             playbackSpeed = (p[Keys.speed] ?: d.playbackSpeed).coerceIn(0.25f, 3f),
             playbackPitch = (p[Keys.pitch] ?: d.playbackPitch).coerceIn(0.5f, 2f),
             bitPerfect = p[Keys.bitPerfect] ?: d.bitPerfect,
+            upsampling = p[Keys.upsampling] ?: d.upsampling,
+            upsampleRate = enumOrNull<UpsampleRate>(p[Keys.upsampleRate]) ?: d.upsampleRate,
+            skipSilenceInBooks = p[Keys.skipSilenceInBooks] ?: d.skipSilenceInBooks,
             eqEnabled = p[Keys.eqEnabled] ?: d.eqEnabled,
             eqBandsDb = parseBands(p[Keys.eqBands]) ?: d.eqBandsDb,
             eqPresetName = p[Keys.eqPresetName] ?: d.eqPresetName,
@@ -172,7 +182,9 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         p[Keys.showRecentlyAdded] = s.showRecentlyAdded
         p[Keys.haptics] = s.hapticsEnabled
         p[Keys.albumSort] = s.albumSort.name
+        p[Keys.albumSortDescending] = s.albumSortDescending
         p[Keys.songSort] = s.songSort.name
+        p[Keys.songSortDescending] = s.songSortDescending
         p[Keys.minTrackSeconds] = s.minTrackSeconds
         p[Keys.crossfade] = s.crossfadeSeconds
         p[Keys.confirmQueueReplace] = s.confirmQueueReplace
@@ -183,6 +195,9 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         p[Keys.speed] = s.playbackSpeed
         p[Keys.pitch] = s.playbackPitch
         p[Keys.bitPerfect] = s.bitPerfect
+        p[Keys.upsampling] = s.upsampling
+        p[Keys.upsampleRate] = s.upsampleRate.name
+        p[Keys.skipSilenceInBooks] = s.skipSilenceInBooks
         p[Keys.eqEnabled] = s.eqEnabled
         p[Keys.eqBands] = s.eqBandsDb.joinToString(",")
         p[Keys.eqPresetName] = s.eqPresetName
@@ -192,10 +207,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
     }
 
     /** Keeps the saved order, drops unknown names and appends tabs added in newer versions. */
-    private fun parseTabOrder(raw: String?): List<LibraryTab> {
-        val saved = raw.orEmpty().split(',').mapNotNull { enumOrNull<LibraryTab>(it) }.distinct()
-        return saved + LibraryTab.entries.filterNot { it in saved }
-    }
+    private fun parseTabOrder(raw: String?): List<LibraryTab> = TabOrder.parse(raw)
 
     private fun parseBands(raw: String?): List<Float>? {
         val bands = raw?.split(',')?.mapNotNull { it.toFloatOrNull()?.coerceIn(-15f, 15f) } ?: return null
@@ -223,7 +235,9 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val showRecentlyAdded = booleanPreferencesKey("show_recently_added")
         val haptics = booleanPreferencesKey("haptics")
         val albumSort = stringPreferencesKey("album_sort")
+        val albumSortDescending = booleanPreferencesKey("album_sort_descending")
         val songSort = stringPreferencesKey("song_sort")
+        val songSortDescending = booleanPreferencesKey("song_sort_descending")
         val minTrackSeconds = intPreferencesKey("min_track_seconds")
         val crossfade = intPreferencesKey("crossfade_seconds")
         val confirmQueueReplace = booleanPreferencesKey("confirm_queue_replace")
@@ -234,6 +248,9 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val speed = floatPreferencesKey("playback_speed")
         val pitch = floatPreferencesKey("playback_pitch")
         val bitPerfect = booleanPreferencesKey("bit_perfect")
+        val upsampling = booleanPreferencesKey("upsampling")
+        val upsampleRate = stringPreferencesKey("upsample_rate")
+        val skipSilenceInBooks = booleanPreferencesKey("skip_silence_books")
         val eqEnabled = booleanPreferencesKey("eq_enabled")
         val eqBands = stringPreferencesKey("eq_bands")
         val eqPresetName = stringPreferencesKey("eq_preset_name")

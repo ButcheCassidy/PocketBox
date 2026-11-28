@@ -215,6 +215,14 @@ fun QualityDetails(quality: AudioQuality) {
     Column {
         androidx.compose.foundation.layout.Row(Modifier.padding(horizontal = spacing.screen, vertical = spacing.one)) {
             QualityBadge(quality.qualityClass, long = true)
+            if (quality.isCdQuality) {
+                Text(
+                    stringResource(R.string.cd_quality),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = spacing.one),
+                )
+            }
         }
         InfoRow(stringResource(R.string.info_codec), quality.codec.label)
         InfoRow(stringResource(R.string.info_sample_rate), quality.sampleRateHz?.let(Format::sampleRate) ?: notStated)

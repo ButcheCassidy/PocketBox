@@ -81,7 +81,7 @@ class ArtworkRepository(
         return when (art.source) {
             ArtSource.EMBEDDED -> audioFiles.read(uri, ReadOptions.PICTURE)?.tags?.picture?.data
             ArtSource.FOLDER -> audioFiles.readSmallFile(uri, MAX_SOURCE_BYTES)
-        }?.takeIf { it.size <= MAX_SOURCE_BYTES }
+        }?.takeIf { it.size <= MAX_SOURCE_BYTES && ArtBytes.looksLikeImage(it) }
     }
 
     /** Decodes downscaled so the longest side is [bucket] px; partial or corrupt images return null. */

@@ -25,13 +25,14 @@ import io.github.butchecassidy.pocketbox.domain.model.ColorSource
 import io.github.butchecassidy.pocketbox.domain.model.ThemeMode
 import io.github.butchecassidy.pocketbox.domain.model.UserSettings
 import io.github.butchecassidy.pocketbox.ui.theme.color.SchemeFactory
+import io.github.butchecassidy.pocketbox.ui.theme.color.ThemeSeed
 
 /** The album-art outline the user picked, as a Compose shape. */
 val LocalArtShape = staticCompositionLocalOf<Shape> { RoundedCornerShape(ART_FALLBACK_CORNER_PERCENT) }
 
 private const val ART_FALLBACK_CORNER_PERCENT = 12
 
-/** Inputs to the theme. [artSeed] is the current album's colour, when the colour source is album art. */
+/** Inputs to the theme. [artSeed] is the current album's colour, when the colour source is album art (null: no usable cover). */
 data class ThemeConfig(
     val mode: ThemeMode,
     val amoled: Boolean,
@@ -93,16 +94,14 @@ fun rememberColorScheme(config: ThemeConfig, dark: Boolean): ColorScheme {
 
 /** The colour scheme for one set of choices; shared by the app and the home-screen widget. */
 fun colorSchemeFor(context: Context, source: ColorSource, customSeed: Int, artSeed: Int?, dark: Boolean, amoled: Boolean): ColorScheme {
-    val seed = when (source) {
-        ColorSource.DYNAMIC -> null
-        ColorSource.ALBUM_ART -> artSeed ?: customSeed
-        ColorSource.CUSTOM -> customSeed
-    }
-    return when {
-        seed == null && dark -> dynamicDarkColorScheme(context).let { if (amoled) SchemeFactory.amoled(it) else it }
-        seed == null -> dynamicLightColorScheme(context)
-        dark -> SchemeFactory.dark(seed, amoled)
-        else -> SchemeFactory.light(seed)
+    return when (val seed = ThemeSeed.resolve(source, customSeed, artSeed)) {
+        ThemeSeed.Dynamic -> if (dark) {
+            dynamicDarkColorScheme(context).let { if (amoled) SchemeFactory.amoled(it) else it }
+        } else {
+            dynamicLightColorScheme(context)
+        }
+        ThemeSeed.Neutral -> if (dark) SchemeFactory.neutralDark(amoled) else SchemeFactory.neutralLight()
+        is ThemeSeed.Seed -> if (dark) SchemeFactory.dark(seed.argb, amoled) else SchemeFactory.light(seed.argb)
     }
 }
 
@@ -127,12 +126,18 @@ fun artShapeFor(shape: ArtShape): Shape = when (shape) {
     ArtShape.PILL -> MaterialShapes.Pill
 }.toShape()
 
-/** Picks a seed colour from album art, on the device, with AndroidX Palette. */
+/**
+ * Picks a seed colour from album art, on the device, with AndroidX Palette. Returns null for covers
+ * with no real colour (blank, transparent, black, white or grey), so the theme falls back to neutral
+ * greys instead of inventing a hue from empty pixels.
+ */
 object ArtColors {
     fun seedFrom(bitmap: Bitmap): Int? {
+        if (bitmap.width <= 0 || bitmap.height <= 0) return null
         val palette = Palette.from(bitmap).maximumColorCount(MAX_COLORS).generate()
-        val swatch = palette.vibrantSwatch ?: palette.dominantSwatch ?: palette.mutedSwatch
-        return swatch?.rgb
+        return listOfNotNull(palette.vibrantSwatch, palette.dominantSwatch, palette.mutedSwatch)
+            .map { it.rgb }
+            .firstOrNull(ThemeSeed::isColourful)
     }
 
     private const val MAX_COLORS = 16

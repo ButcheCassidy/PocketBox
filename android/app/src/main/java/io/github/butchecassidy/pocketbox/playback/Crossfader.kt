@@ -25,6 +25,7 @@ class Crossfader(
     private val seconds: () -> Int,
     private val outgoingVolume: () -> Float,
     private val scope: CoroutineScope,
+    private val audioSetup: () -> AudioSetup,
 ) : Player.Listener {
     private var message: PlayerMessage? = null
     private var helper: ExoPlayer? = null
@@ -72,7 +73,16 @@ class Crossfader(
         if (!exo.isPlaying || !exo.hasNextMediaItem()) return
         stop()
         val startVolume = outgoingVolume()
-        helper = PlayerFactory.create(context, bitPerfect = false, pauseOnDisconnect = false, exo.audioSessionId, isMain = false).apply {
+        // The outgoing song keeps sounding exactly as it did: same resolution, same output rate.
+        val setup = audioSetup()
+        helper = PlayerFactory.create(
+            context,
+            setup.highResOutput,
+            pauseOnDisconnect = false,
+            exo.audioSessionId,
+            isMain = false,
+            OutputRateProcessor(setup.outputRateHz),
+        ).apply {
             volume = startVolume
             setMediaItem(outgoing, exo.currentPosition)
             prepare()

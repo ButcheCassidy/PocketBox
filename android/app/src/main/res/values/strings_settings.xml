@@ -103,6 +103,9 @@
     <string name="pause_on_disconnect">Pause when headphones disconnect</string>
     <string name="resume_on_bluetooth">Resume when Bluetooth reconnects</string>
     <string name="resume_on_bluetooth_body">Only if disconnecting paused the music</string>
+    <string name="skip_silence_books">Skip silence in audiobooks</string>
+    <string name="skip_silence_books_body">Shortens long pauses in audiobook chapters while they play. Music is never changed.</string>
+    <string name="skip_silence_bit_perfect">Off while bit-perfect USB output is on.</string>
     <string name="replaygain">ReplayGain</string>
     <string name="replaygain_off">Off</string>
     <string name="replaygain_track">Track</string>
@@ -114,6 +117,13 @@
     <string name="bit_perfect">Bit-perfect USB output</string>
     <string name="bit_perfect_body">For USB DACs on Android 14+. Pocket Box asks Android to send each song to the DAC untouched, at its own sample rate and bit depth. Speed, ReplayGain and the equalizer are turned off while it\'s on. If your DAC or Android can\'t do it for a song, playback continues normally and Audio quality says so.</string>
     <string name="current_output">Current output</string>
+    <string name="output_rate">Up-sampling</string>
+    <string name="upsampling_switch">Up-sample before Android</string>
+    <string name="upsample_rate">Rate</string>
+    <string name="output_rate_48">48 kHz</string>
+    <string name="output_rate_96">96 kHz</string>
+    <string name="output_rate_body">Off: each song goes to Android at its own rate, untouched. On: Pocket Box converts it to the rate below first, with a high-quality filter. This changes the format, not the music: detail an MP3 or AAC encoder removed can\'t come back. While it\'s on, songs reach Android as 16-bit. The phone speaker runs at 48 kHz, so 96 kHz only helps with an output that accepts it, such as a USB DAC. Audio quality shows what happened.</string>
+    <string name="output_rate_bit_perfect">Off while bit-perfect USB output is on: bit-perfect always sends each song at its own rate.</string>
 
     <!-- Equalizer -->
     <string name="eq_enabled">Equalizer</string>

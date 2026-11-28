@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -39,14 +40,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.butchecassidy.pocketbox.R
 import io.github.butchecassidy.pocketbox.domain.model.Track
+import io.github.butchecassidy.pocketbox.domain.model.UserSettings
 import io.github.butchecassidy.pocketbox.playback.BitPerfectStatus
 import io.github.butchecassidy.pocketbox.playback.OutputInfo
 import io.github.butchecassidy.pocketbox.playback.OutputKind
+import io.github.butchecassidy.pocketbox.playback.OutputRateStatus
 import io.github.butchecassidy.pocketbox.playback.SleepTimerState
 import io.github.butchecassidy.pocketbox.ui.Format
 import io.github.butchecassidy.pocketbox.ui.LocalAppContainer
@@ -150,7 +154,7 @@ fun LyricsSheet(
 
 /** Source quality (from the file) and output quality (what reaches the speaker/DAC), side by side. */
 @Composable
-fun QualitySheet(track: Track?, output: OutputInfo, onDismiss: () -> Unit) {
+fun QualitySheet(track: Track?, output: OutputInfo, settings: UserSettings, onDismiss: () -> Unit) {
     val spacing = LocalSpacing.current
     PocketSheet(onDismiss = onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -167,6 +171,17 @@ fun QualitySheet(track: Track?, output: OutputInfo, onDismiss: () -> Unit) {
             InfoRow(
                 stringResource(R.string.output_mixer),
                 output.mixerSampleRateHz?.let(Format::sampleRate) ?: stringResource(R.string.output_mixer_unknown),
+            )
+            InfoRow(
+                stringResource(R.string.output_rate_row),
+                when (val rate = OutputRateStatus.of(settings.upsampling, settings.upsampleRate, settings.bitPerfect, track?.quality?.sampleRateHz, output.appSampleRateHz)) {
+                    OutputRateStatus.Off -> stringResource(R.string.output_rate_status_off)
+                    OutputRateStatus.OverriddenByBitPerfect -> stringResource(R.string.output_rate_status_bit_perfect)
+                    is OutputRateStatus.NotNeeded -> stringResource(R.string.output_rate_status_not_needed, Format.sampleRate(rate.rateHz))
+                    is OutputRateStatus.Converted ->
+                        stringResource(R.string.output_rate_status_converted, Format.sampleRate(rate.fromHz), Format.sampleRate(rate.toHz))
+                    is OutputRateStatus.Pending -> stringResource(R.string.output_rate_status_pending, Format.sampleRate(rate.targetHz))
+                },
             )
             InfoRow(
                 stringResource(R.string.output_bit_perfect),
@@ -229,7 +244,15 @@ fun SleepTimerSheet(vm: NowPlayingViewModel, onDismiss: () -> Unit) {
 
 /** Playback speed and pitch, saved in settings so they survive restarts. */
 @Composable
-fun SpeedSheet(speed: Float, pitch: Float, bitPerfect: Boolean, onChange: (Float, Float) -> Unit, onDismiss: () -> Unit) {
+fun SpeedSheet(
+    speed: Float,
+    pitch: Float,
+    bitPerfect: Boolean,
+    onChange: (Float, Float) -> Unit,
+    onDismiss: () -> Unit,
+    skipSilence: Boolean? = null,
+    onSkipSilence: (Boolean) -> Unit = {},
+) {
     val spacing = LocalSpacing.current
     var newSpeed by rememberSaveable { mutableFloatStateOf(speed) }
     var newPitch by rememberSaveable { mutableFloatStateOf(pitch) }
@@ -248,6 +271,15 @@ fun SpeedSheet(speed: Float, pitch: Float, bitPerfect: Boolean, onChange: (Float
                     modifier = Modifier.padding(vertical = spacing.two),
                 ) { Text(stringResource(R.string.reset)) }
             }
+        }
+        // Audiobooks only: the same setting as Settings › Playback › Skip silence in audiobooks.
+        if (skipSilence != null && !bitPerfect) {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.skip_silence_short)) },
+                supportingContent = { Text(stringResource(R.string.skip_silence_short_body)) },
+                trailingContent = { Switch(checked = skipSilence, onCheckedChange = null) },
+                modifier = Modifier.selectable(selected = skipSilence, role = Role.Switch) { onSkipSilence(!skipSilence) },
+            )
         }
     }
 }

@@ -24,21 +24,34 @@ object SchemeFactory {
     private const val ERROR_HUE = 25.0
     private const val ERROR_CHROMA = 84.0
 
-    /** Keeps the seed's own character (its chroma), like Material's content-based schemes. */
-    private class Palettes(seed: Int) {
-        private val hct = Hct.fromArgb(seed)
-        private val hue = hct.first
-        private val chroma = hct.second
-        val primary = TonalPalette(hue, maxOf(chroma, MIN_PRIMARY_CHROMA))
-        val secondary = TonalPalette(hue, maxOf(chroma - 32.0, chroma * 0.5).coerceAtLeast(MIN_ACCENT_CHROMA))
-        val tertiary = TonalPalette(Hct.sanitizeDegrees(hue + 60.0), maxOf(chroma - 32.0, chroma * 0.5).coerceAtLeast(MIN_ACCENT_CHROMA))
-        val neutral = TonalPalette(hue, (chroma / 8.0).coerceAtMost(MAX_NEUTRAL_CHROMA))
-        val neutralVariant = TonalPalette(hue, (chroma / 8.0 + 4.0).coerceAtMost(MAX_NEUTRAL_CHROMA + 4.0))
+    /**
+     * Keeps the seed's own character (its chroma), like Material's content-based schemes. A null
+     * seed gives pure greys (chroma 0) with the usual red error colour.
+     */
+    private class Palettes(seed: Int?) {
+        private val hct = seed?.let(Hct::fromArgb)
+        private val hue = hct?.first ?: 0.0
+        private val chroma = hct?.second ?: 0.0
+        private val accent = if (hct == null) 0.0 else maxOf(chroma - 32.0, chroma * 0.5).coerceAtLeast(MIN_ACCENT_CHROMA)
+        val primary = TonalPalette(hue, if (hct == null) 0.0 else maxOf(chroma, MIN_PRIMARY_CHROMA))
+        val secondary = TonalPalette(hue, accent)
+        val tertiary = TonalPalette(Hct.sanitizeDegrees(hue + 60.0), accent)
+        val neutral = TonalPalette(hue, if (hct == null) 0.0 else (chroma / 8.0).coerceAtMost(MAX_NEUTRAL_CHROMA))
+        val neutralVariant = TonalPalette(hue, if (hct == null) 0.0 else (chroma / 8.0 + 4.0).coerceAtMost(MAX_NEUTRAL_CHROMA + 4.0))
         val error = TonalPalette(ERROR_HUE, ERROR_CHROMA)
     }
 
-    fun light(seed: Int): ColorScheme {
-        val p = Palettes(seed)
+    fun light(seed: Int): ColorScheme = light(Palettes(seed))
+
+    fun dark(seed: Int, amoled: Boolean): ColorScheme = dark(Palettes(seed), amoled)
+
+    /** Grey light scheme for album-art colours when there's no usable cover (see [ThemeSeed.Neutral]). */
+    fun neutralLight(): ColorScheme = light(Palettes(null))
+
+    /** Grey dark scheme for album-art colours when there's no usable cover (see [ThemeSeed.Neutral]). */
+    fun neutralDark(amoled: Boolean): ColorScheme = dark(Palettes(null), amoled)
+
+    private fun light(p: Palettes): ColorScheme {
         return lightColorScheme(
             primary = p.primary.tone(40), onPrimary = p.primary.tone(100),
             primaryContainer = p.primary.tone(90), onPrimaryContainer = p.primary.tone(10),
@@ -69,8 +82,7 @@ object SchemeFactory {
         )
     }
 
-    fun dark(seed: Int, amoled: Boolean): ColorScheme {
-        val p = Palettes(seed)
+    private fun dark(p: Palettes, amoled: Boolean): ColorScheme {
         val scheme = darkColorScheme(
             primary = p.primary.tone(80), onPrimary = p.primary.tone(20),
             primaryContainer = p.primary.tone(30), onPrimaryContainer = p.primary.tone(90),
