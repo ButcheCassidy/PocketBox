@@ -4,7 +4,7 @@ All notable changes to Pocket Box are listed here. Versions follow [Semantic Ver
 
 ## [1.2.0] - 2026-11-28
 
-Installs over 1.1.0 and keeps your library, playlists, history and settings.
+**New signing key: 1.2.0 can't install over 1.1.0.** The old release key was lost, so 1.2.0 is signed with a new one, and Android only accepts an update signed with the same key as the installed app. Export your playlists first (open each playlist, tap ⋮, then Export as .m3u), uninstall 1.1.0, install 1.2.0, pick your music folders again and import the playlists. Listening history, favourites and settings start fresh. Every release from now on uses the new key, so later updates install over 1.2.0 normally.
 
 ### Added
 - Up-sampling switch on the Equalizer screen (off by default). When on, Pocket Box converts each song to 48 or 96 kHz with a high-quality filter before Android gets it. Audio quality shows the song's rate, the output rate, and whether a conversion happened. Bit-perfect USB mode overrides it. It changes the format, not the music.
