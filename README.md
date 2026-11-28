@@ -229,6 +229,16 @@ After that, GrapheneOS may offer temporary extended support releases, but they c
 
 Updates install over the old version as long as they're signed with the same key.
 
+**From 1.2.0, releases use a new signing key** (the old one was lost), so 1.2.0 can't install over 1.1.0 or older. Export your playlists, uninstall the old version, then install 1.2.0. Later updates install over 1.2.0 as usual. To check an APK really comes from this project, compare its certificate with:
+
+```
+SHA-256: af4e40fee9ca8435a1fc2904f6a4018718ee23452c2f4621f3e62a206ae743f0
+```
+
+```bash
+apksigner verify --print-certs PocketBox-1.2.0.apk
+```
+
 ### Checking where a release came from
 
 From 1.2.0, commits and release tags are signed with the owner's SSH signing key, so GitHub marks them **Verified**. The key's fingerprint is:
