@@ -2,6 +2,30 @@
 
 All notable changes to Pocket Box are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.1] - 2026-12-04
+
+A security update. Installs over 1.2.0 and keeps your library, playlists, history and settings.
+
+### Security
+- Library updates for known advisories: Android Gradle Plugin 9.5.3, Gradle 9.9.3, Lifecycle 2.11.1, Material 3 1.5.0 (stable), and pinned fixed versions of libraries pulled in indirectly (Guava in the app; Wire in a test-only module; Bouncy Castle, jose4j, JDOM, Commons Lang and HttpClient in the build tools only).
+- Every library and build-tool file is now checked against a recorded SHA-256 checksum, every resolved version is locked, and every version is checked against the OSV advisory database on each change and weekly.
+- Playback hardened against crafted files found by fuzz testing: only audio file parsers are switched on (video and picture parsers are off; every audio format 1.2.0 played still plays), embedded album art is no longer decoded by the audio engine (Pocket Box's own readers supply it, as before), and a parser that gets stuck or reports a negative size now stops with "can't play this file" instead of hanging in the background. This covers a raw AAC file that could hang the player and a Matroska file that could keep it busy forever.
+- The integrity check now holds back raw AAC files with frames too damaged to play safely, and also searches tag fields, metadata blocks (ID3, APE, FLAC, MP4 tags, WAV and AIFF chunks) and appended Ogg pages for programs, archives and shell scripts. SECURITY.md now says exactly what it covers and what it can't.
+- Synced lyrics: a crafted `.lrc` file can no longer use up the app's memory (time stamps and word stamps are capped per line, word stamps also per file; normal lyrics are unaffected).
+
+### Changed
+- Every song now reaches Android as 32-bit float, also with up-sampling, speed or pitch, and also for 16-bit WAV and AIFF files. Before, any of those sent 24-bit files out as 16-bit. Exceptions: bit-perfect USB keeps each file's own format, and audiobook Skip silence still works in 16-bit. Speed and pitch are now applied by Android's own audio output, in float.
+
+### Fixed
+- Short lists in the Library tabs (Folders, Playlists and the rest) now start at the top instead of floating in the middle of the screen.
+- An Ogg file claiming a sample rate of 0 is read without a duration instead of failing the built-in reader.
+- Raw AAC files that start with an ID3 tag are no longer held back as damaged.
+- Hardened an MP4 size check against a number overflow (it was already handled safely).
+- SECURITY.md listed an outdated signing-certificate fingerprint; it now shows the 1.2.0 key's (`AF:4E:40:FE…:43:F0`), the same one README.md gives.
+
+### Held back
+- The Compose BOM stays on 2026.09.00: 2026.12.00 needs compileSdk 37.1, and Pocket Box keeps compileSdk 37.
+
 ## [1.2.0] - 2026-11-28
 
 **New signing key: 1.2.0 can't install over 1.1.0.** The old release key was lost, so 1.2.0 is signed with a new one, and Android only accepts an update signed with the same key as the installed app. Export your playlists first (open each playlist, tap ⋮, then Export as .m3u), uninstall 1.1.0, install 1.2.0, pick your music folders again and import the playlists. Listening history, favourites and settings start fresh. Every release from now on uses the new key, so later updates install over 1.2.0 normally.

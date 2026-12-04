@@ -36,4 +36,10 @@ dependencies {
     implementation(libs.androidx.test.runner)
     implementation(libs.androidx.test.uiautomator)
     implementation(libs.androidx.benchmark.macro.junit4)
+
+    // Security pins (1.2.1): known advisories in versions pulled in by Media3 and androidx.benchmark.
+    constraints {
+        implementation(libs.pin.guava.android)
+        implementation(libs.pin.wire.runtime)
+    }
 }

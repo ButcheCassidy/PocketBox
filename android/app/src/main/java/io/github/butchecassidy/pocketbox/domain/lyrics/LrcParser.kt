@@ -20,6 +20,15 @@ object LrcParser {
     private val wordTag = Regex("""<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>""")
     private const val MAX_LINES = 5_000
 
+    // Caps against crafted files (1.2.1): real lyrics use a handful of time stamps per line and a few
+    // dozen words. Without them a small file could ask for millions of objects (stamps × words).
+    private const val MAX_STAMPS_PER_LINE = 64
+    private const val MAX_WORDS_PER_LINE = 512
+
+    // Whole-file budget for timed words. A line that doesn't fit in what's left (or has more words than
+    // the per-line cap) keeps its full text and simply doesn't light up word by word.
+    private const val MAX_TOTAL_WORDS = 100_000
+
     fun parse(text: String): Lyrics? {
         val clean = text.removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n')
         if (clean.isBlank()) return null
@@ -27,6 +36,7 @@ object LrcParser {
         val lines = ArrayList<LyricLine>()
         val plain = StringBuilder()
         var sawTimeTag = false
+        var wordBudget = MAX_TOTAL_WORDS
 
         for (raw in clean.lineSequence().take(MAX_LINES)) {
             val line = raw.trim()
@@ -41,9 +51,15 @@ object LrcParser {
             val lyric = body.replace(wordTag, "").trim()
             val words = words(body, stamps.first().timeMs)
             // Word stamps are absolute; a line repeated at another time keeps its rhythm, shifted.
-            stamps.forEach { stamp ->
+            stamps.take(MAX_STAMPS_PER_LINE).forEach { stamp ->
                 val shift = stamp.timeMs - stamps.first().timeMs
-                lines += LyricLine(stamp.timeMs, lyric, words.map { it.copy(timeMs = it.timeMs + shift) })
+                val shifted = when {
+                    words.size > wordBudget -> emptyList()
+                    shift == 0L -> words
+                    else -> words.map { it.copy(timeMs = it.timeMs + shift) }
+                }
+                wordBudget -= shifted.size
+                lines += LyricLine(stamp.timeMs, lyric, shifted)
             }
         }
 
@@ -69,7 +85,8 @@ object LrcParser {
      */
     private fun words(body: String, lineTimeMs: Long): List<LyricWord> {
         val matches = wordTag.findAll(body).toList()
-        if (matches.isEmpty()) return emptyList()
+        // Over the cap, the line shows as plain synced text: never a cut-off version of itself.
+        if (matches.isEmpty() || matches.size >= MAX_WORDS_PER_LINE) return emptyList()
         val words = ArrayList<LyricWord>(matches.size + 1)
         val lead = body.substring(0, matches.first().range.first)
         if (lead.isNotBlank()) words += LyricWord(lineTimeMs, lead)

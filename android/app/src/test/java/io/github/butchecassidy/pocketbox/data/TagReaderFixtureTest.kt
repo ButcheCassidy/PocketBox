@@ -11,6 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import io.github.butchecassidy.pocketbox.data.scan.tags.MalformedAudioException
 import org.junit.Test
 
 /** Reads real (tiny) files of every supported container with Pocket Box's own tag readers. */
@@ -63,5 +64,26 @@ class TagReaderFixtureTest {
             }
         }
         assertNull(AudioFileReader.read(ArrayByteSource(ByteArray(4096) { (it * 31).toByte() })))
+    }
+
+    @Test
+    fun `an Ogg Vorbis header claiming a sample rate of 0 reads without a duration (fuzz finding I)`() {
+        val bytes = Fixtures.bytes("tone.ogg")
+        val ident = (0 until bytes.size - 7).first { i -> bytes[i].toInt() == 1 && String(bytes, i + 1, 6, Charsets.ISO_8859_1) == "vorbis" }
+        for (k in 0 until 4) bytes[ident + 12 + k] = 0
+        val parsed = requireNotNull(AudioFileReader.read(ArrayByteSource(bytes)))
+        assertNull(parsed.stream.durationMs)
+    }
+
+    @Test(timeout = 10_000)
+    fun `an MP4 box with a 64-bit size near the maximum is rejected cleanly (fuzz finding 6_4)`() {
+        val huge = Fixtures.be32(1) + "moov".toByteArray() + Fixtures.be32(0x7FFFFFFF) + Fixtures.be32(-16)
+        val bytes = Fixtures.bytes("tone.m4a")
+        // Keep the file's own 'ftyp' box, then a 'moov' box whose 64-bit size would overflow "at + size".
+        val ftypEnd = (0 until 4).fold(0) { acc, k -> (acc shl 8) or (bytes[k].toInt() and 0xFF) }
+        val crafted = bytes.copyOfRange(0, ftypEnd) + huge + ByteArray(64)
+        runCatching { AudioFileReader.read(ArrayByteSource(crafted)) }.exceptionOrNull()?.let {
+            assertTrue("only a malformed-file error is allowed, got $it", it is MalformedAudioException)
+        }
     }
 }

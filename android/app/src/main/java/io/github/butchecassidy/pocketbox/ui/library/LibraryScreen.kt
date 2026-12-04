@@ -154,7 +154,8 @@ fun LibraryScreen() {
                     )
                 }
             }
-            HorizontalPager(pager, Modifier.fillMaxSize(), key = { tabs[it] }) { page ->
+            // Pages start at the top: a short list (few folders, playlists) must not float in the middle.
+            HorizontalPager(pager, Modifier.fillMaxSize(), key = { tabs[it] }, verticalAlignment = Alignment.Top) { page ->
                 when (tabs[page]) {
                     LibraryTab.ALBUMS -> ReleasesTab(LibraryTab.ALBUMS, vm, withShelves = true)
                     LibraryTab.SINGLES -> ReleasesTab(LibraryTab.SINGLES, vm, withShelves = false)

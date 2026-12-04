@@ -78,6 +78,7 @@ class Crossfader(
         helper = PlayerFactory.create(
             context,
             setup.highResOutput,
+            setup.floatProcessing,
             pauseOnDisconnect = false,
             exo.audioSessionId,
             isMain = false,
