@@ -158,19 +158,21 @@ The on-device layout test (art, progress bar and play button share one centre li
 
 ## Versions
 
-Every dependency comes from Google Maven or Maven Central, at its latest stable version (checked 2026-11-10), with one approved exception: **Material 3 1.5.0-rc01**, because the stable 1.4.0 doesn't include the Expressive components Pocket Box is built on (button groups, wavy progress, the morphing loading indicator, Material shapes and toggle buttons).
+Every dependency comes from Google Maven or Maven Central, at a stable version (checked 2026-12-04). Material 3 is on the stable 1.5.0, which includes the Expressive components Pocket Box is built on, so the earlier release-candidate exception has ended.
+
+Held back on purpose: the **Compose BOM** stays on 2026.09.00, because 2026.12.00 (Compose 1.13) requires compileSdk 37.1 and Pocket Box keeps compileSdk 37; **Kotlin** stays on 2.4.21 (2.5.0 is a bigger change and has no security fix for it); **KSP** stays on 2.3.13.
 
 | Library | Version | Why |
 |---|---|---|
-| Android Gradle Plugin | 9.5.1 | Builds the app |
+| Android Gradle Plugin | 9.5.3 | Builds the app |
 | Kotlin and Compose compiler plugin | 2.4.21 | The language and the UI compiler |
 | KSP and Room compiler | 2.3.13 / 2.8.5 | Generates database code at build time |
 | Compose BOM (UI, foundation, animation) | 2026.09.00 | The UI toolkit |
-| Material 3 (Expressive) | 1.5.0-rc01 | Every control and the theme |
+| Material 3 (Expressive) | 1.5.0 | Every control and the theme |
 | Graphics Shapes | 1.1.0 | Shape morphing and album-art shapes |
 | Activity Compose | 1.13.0 | Hosts the UI; edge-to-edge; predictive back; folder picker |
 | Navigation Compose | 2.10.2 | Moving between screens |
-| Lifecycle | 2.11.0 | ViewModels and lifecycle-aware state |
+| Lifecycle | 2.11.1 | ViewModels and lifecycle-aware state |
 | Core KTX / Splashscreen | 1.19.1 / 1.2.0 | Android helpers; the launch screen |
 | Media3 (ExoPlayer, Session, Common) | 1.11.1 | Audio engine, media session, notification, system browsing |
 | Room | 2.8.5 | The library database and its search index |
@@ -183,9 +185,43 @@ Every dependency comes from Google Maven or Maven Central, at its latest stable 
 
 | Tool | Version |
 |---|---|
-| Gradle wrapper | 9.9.1 (checksum-verified download) |
+| Gradle wrapper | 9.9.3 (checksum-verified download) |
 | JDK | 21 |
 | compileSdk / targetSdk / minSdk | 37 / 36 / 34 |
 | Build tools | 36.0.0 |
 
 **Why compileSdk is 37 but targetSdk 36.** The current Compose and Material 3 Expressive libraries refuse to build against anything older than API 37. compileSdk only decides which Android APIs the compiler knows about. How the app behaves is set by targetSdk 36 (Android 16, which GrapheneOS is based on), and the oldest supported Android is still 14 (minSdk 34).
+
+### Security pins
+
+Some libraries arrive indirectly, through Media3 or the build tools, at versions with published advisories. Fixed versions are pinned (1.2.1):
+
+| Library | Pinned | Where | Pulled in by |
+|---|---|---|---|
+| Guava | 33.7.2-android | App | Media3 |
+| Wire runtime | 6.4.5 | Baseline-profile test module only | androidx.benchmark |
+| Bouncy Castle (bcprov, bcpkix, bcutil) | 1.87 | Build only | AGP, lint |
+| jose4j | 0.9.7 | Build only | AGP (bundletool) |
+| JDOM 2 | 2.0.6.1 | Build only | AGP (jetifier) |
+| Guava | 33.7.2-jre | Build only | AGP, lint, Room compiler |
+| Commons Lang 3 | 3.18.0 | Build only | AGP, lint |
+| HttpClient | 4.5.14 | Build only | lint |
+
+The app pin is in `app/build.gradle.kts`; the build-tool pins are in the root `build.gradle.kts`. Remove a pin once the library that pulls it in asks for that version or newer by itself (`./gradlew :app:dependencies` shows which version wins).
+
+## Dependency checksums, locks and advisories
+
+Three things keep the build from quietly using something else (1.2.1):
+
+- **Checksums.** `android/gradle/verification-metadata.xml` records the SHA-256 of every library, plugin and POM file. A file that doesn't match stops the build. A checksum only proves a file is the one recorded on the day it was added, not that it's safe.
+- **Locks.** `android/*.lockfile` and `android/*/gradle.lockfile` fix every resolved version, including indirect ones and the build tools.
+- **Advisories.** `.github/workflows/osv-scan.yml` checks every locked version against [OSV](https://osv.dev) on each push and every Monday; a High or Critical advisory fails it. Run the same check locally with `python3 .github/scripts/osv_scan.py android` (from the repository root).
+
+**After changing any version**, in `android/`, regenerate both, then review the changes before committing:
+
+```bash
+./gradlew --write-verification-metadata sha256 --write-locks --no-configuration-cache testDebugUnitTest lint assembleRelease :baselineprofile:assemble :app:dependencies :baselineprofile:dependencies buildEnvironment
+```
+
+Gradle only records the `aapt2` file for the computer it runs on. The file has entries for Linux (CI) and macOS; after an AGP update, add the other one by hand: download `aapt2-<version>-osx.jar` (or `-linux.jar`) from `https://dl.google.com/dl/android/maven2/com/android/tools/build/aapt2/<version>/`, check its SHA-1 against the `.sha1` file next to it, and add its `sha256sum` as an `<artifact>` entry under the `aapt2` component.
+
