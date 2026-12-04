@@ -1,0 +1,28 @@
+# Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Strict 1.0.0. See LICENSE.
+# Checks every library version in the Gradle lock files against the OSV advisory database (osv.dev), on
+# every push and once a week, so a newly published advisory is noticed even when nothing changed.
+# A High or Critical advisory, one with no stated severity, or a failed lookup fails the run.
+# Only the official checkout action, pinned to a full commit SHA; the scan itself is a short script in this repo.
+name: Dependency advisories
+
+on:
+  push:
+  schedule:
+    - cron: "17 5 * * 1" # Mondays, 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  osv-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check locked libraries against OSV
+        run: python3 .github/scripts/osv_scan.py android
