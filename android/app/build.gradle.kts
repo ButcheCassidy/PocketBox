@@ -39,8 +39,8 @@ android {
         applicationId = "io.github.butchecassidy.pocketbox"
         minSdk = 34
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.2.0"
+        versionCode = 5
+        versionName = "1.2.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Every supported Pixel (8 and later) is 64-bit only.
         ndk { abiFilters += "arm64-v8a" }
@@ -110,7 +110,7 @@ android {
     lint {
         abortOnError = true
         checkReleaseBuilds = true
-        // Expressive Material 3 is the one approved pre-release dependency (see BUILDING.md, "Versions").
+        // Versions are checked by hand against advisories (see BUILDING.md, "Versions"), not by lint.
         disable += listOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
     }
 }
@@ -177,6 +177,11 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
+
+    // Security pin (1.2.1): Media3 brings Guava 33.3.1-android, which has a known High advisory.
+    constraints {
+        implementation(libs.pin.guava.android)
+    }
 }
 
 /**

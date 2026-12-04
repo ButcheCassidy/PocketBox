@@ -59,8 +59,13 @@ object IntegrityInspector {
                 ContainerChecks.riff(reader, report, wave = true)
             head.startsWithAscii("FORM") && (head.startsWithAscii("AIFF", 8) || head.startsWithAscii("AIFC", 8)) ->
                 ContainerChecks.riff(reader, report, wave = false)
+            // Raw AAC: the start is checked for code as before, then every frame's length (fuzz finding C).
+            ContainerChecks.isAdtsHeader(head) -> {
+                report.scanForCode(head + reader.peek(head.size.toLong(), HEAD_PROBE), "the start of the file")
+                ContainerChecks.adts(reader, 0, report)
+            }
             head.startsWithAscii("ID3") || Mp3Reader.startsWithFrame(head) -> id3Prefixed(reader, report)
-            // Formats Pocket Box only reads through Android (raw AAC, Matroska): check the file isn't a program.
+            // Formats Pocket Box only reads through Android (Matroska): check the file isn't a program.
             else -> report.scanForCode(head + reader.peek(head.size.toLong(), HEAD_PROBE), "the start of the file")
         }
     }
@@ -73,7 +78,9 @@ object IntegrityInspector {
             if (length == 0L) return@repeat
             audioStart += length
         }
-        if (reader.peek(audioStart, 4).startsWithAscii("fLaC")) return ContainerChecks.flac(reader, audioStart, report)
+        val audioHead = reader.peek(audioStart, 4)
+        if (audioHead.startsWithAscii("fLaC")) return ContainerChecks.flac(reader, audioStart, report)
+        if (ContainerChecks.isAdtsHeader(audioHead)) return ContainerChecks.adts(reader, audioStart, report)
         val end = Footers.strip(reader, reader.size, report)
         mpegAudio(reader, audioStart, end, report)
     }
@@ -89,6 +96,8 @@ object IntegrityInspector {
         "CRA", "LNK", "BUF", "IPL",
     )
     private val embeddedObjectFrames = setOf("GEOB", "GEO")
+    private val pictureFrames = setOf("APIC", "PIC")
+    private val id3TextFrames = setOf("COMM", "USLT", "SYLT", "USER", "IPLS", "COM", "ULT", "SLT", "IPL")
 
     /** Checks the ID3v2 tag at [at] frame by frame; returns its length (0 if there is none). */
     internal fun id3(reader: BinaryReader, at: Long, report: Report): Long {
@@ -171,7 +180,11 @@ object IntegrityInspector {
                 if (data.size > Report.LARGE_BLOCK) report.add(IntegrityIssue.APPLICATION_DATA, "ID3 PRIV frame (${Report.sizeLabel(data.size.toLong())})")
                 report.scanForCode(data, "an ID3 PRIV frame")
             }
-            id.startsWith("T") || id.startsWith("W") || id in knownId3Frames -> Unit
+            // Pictures are checked on their own; every other normal frame (text, comments, links) is
+            // scanned for code too (1.2.1), since a tag is no place for a program.
+            id in pictureFrames -> Unit
+            id.startsWith("T") || id.startsWith("W") || id in id3TextFrames -> report.scanTextForCode(data, "ID3 frame $id")
+            id in knownId3Frames -> report.scanForCode(data, "ID3 frame $id")
             else -> {
                 if (data.size > Report.LARGE_BLOCK) report.add(IntegrityIssue.UNKNOWN_BLOCK, "ID3 frame $id (${Report.sizeLabel(data.size.toLong())})")
                 report.scanForCode(data, "ID3 frame $id")
@@ -188,6 +201,9 @@ object IntegrityInspector {
             ?: throw MalformedAudioException("no MPEG audio frames found")
         if (first > HEAD_TOLERANCE && (0 until first).any { window[it].toInt() != 0 }) {
             report.add(IntegrityIssue.DATA_BEFORE_AUDIO, "${Report.sizeLabel(first.toLong())} before the first audio frame")
+            report.scanForCode(window.copyOfRange(0, first), "data before the audio")
+        } else if (first > 0) {
+            // A few bytes before the first frame are tolerated, but still checked for code (1.2.1).
             report.scanForCode(window.copyOfRange(0, first), "data before the audio")
         }
         val framesStart = audioStart + first
@@ -290,7 +306,7 @@ internal object Footers {
             if (valueSize > r.remaining) return report.add(IntegrityIssue.DAMAGED, "APE item '$key' is cut off")
             val value = r.readFully(valueSize.toInt())
             val binary = (itemFlags shr 1) and 3L == 1L
-            if (!binary) return@repeat
+            if (!binary) return@repeat report.scanTextForCode(value, "APE item '$key'")
             if (key.startsWith("Cover Art", ignoreCase = true)) {
                 val nameEnd = value.indexOfFirst { it.toInt() == 0 }
                 report.checkPicture(value.copyOfRange(nameEnd + 1, value.size), "APE item '$key'")
