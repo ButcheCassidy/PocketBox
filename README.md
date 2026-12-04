@@ -16,6 +16,11 @@ Pocket Box is an offline music player for Android, built with Material 3 Express
   <img src=".github/screenshots/equalizer.jpg" width="19%" alt="The 10-band equalizer">
 </p>
 
+<p align="center">
+  Free, no ads, never online. If Pocket Box has earned a spot in your saddlebag,
+  <a href="DONATE.md"><b>you can support it here</b></a>. Never expected, always appreciated.
+</p>
+
 ---
 
 ## What it doesn't do
@@ -288,6 +293,12 @@ Details about GrapheneOS in this README (supported phones, update end dates, sec
 - [Install guide](https://grapheneos.org/install/): how to install it on your Pixel
 
 What this README **will** always keep up to date: how to use Pocket Box itself, including step-by-step instructions for every new feature.
+
+## Support Pocket Box
+
+Pocket Box is made by one person, in spare time, and tested on real phones. It's free and will stay free: no ads, no accounts, no paid version. If it's become part of your day and you'd like to help keep the trail going, a donation pays for new features, fixes and test hardware. **[See how to donate](DONATE.md)** (Monero, Solana or USDC on Solana; only use the addresses on that page).
+
+Not in a position to give? That's completely fine. Starring the repository, reporting a bug with clear steps, or telling a friend helps just as much.
 
 ## License
 
