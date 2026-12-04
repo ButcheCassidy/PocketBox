@@ -2,6 +2,10 @@
 
 *Your music, your saddlebag. No strings, no signal.*
 
+[![Donate: support Pocket Box](https://img.shields.io/badge/Donate-Support%20Pocket%20Box-orange?style=for-the-badge)](DONATE.md)
+
+Pocket Box is free, with no ads and no paid version. If it earns a spot in your saddlebag, **[a donation](DONATE.md)** helps keep it going. Never expected, always appreciated.
+
 Pocket Box is an offline music player for Android, built with Material 3 Expressive. It plays the music you already keep on your phone, shows you exactly what quality you're hearing, and stays out of your business.
 
 **Who it's for:** people who keep MP3s or lossless music (FLAC, ALAC, WAV, AIFF and more), and their audiobooks, stored locally on their device.
@@ -14,11 +18,6 @@ Pocket Box is an offline music player for Android, built with Material 3 Express
   <img src=".github/screenshots/songs.jpg" width="19%" alt="Songs tab in A to Z order with letter headers and the letter rail">
   <img src=".github/screenshots/singles-and-eps.jpg" width="19%" alt="Singles and EPs tab with Hi-Res badges">
   <img src=".github/screenshots/equalizer.jpg" width="19%" alt="The 10-band equalizer">
-</p>
-
-<p align="center">
-  Free, no ads, never online. If Pocket Box has earned a spot in your saddlebag,
-  <a href="DONATE.md"><b>you can support it here</b></a>. Never expected, always appreciated.
 </p>
 
 ---
