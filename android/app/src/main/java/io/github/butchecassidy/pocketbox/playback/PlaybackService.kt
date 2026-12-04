@@ -142,7 +142,7 @@ class PlaybackService : MediaLibraryService() {
     /** A fresh converter per player: a released player resets its own, which must not touch the new one. */
     private fun createPlayer(setup: AudioSetup): ExoPlayer {
         outputRate = OutputRateProcessor(setup.outputRateHz)
-        return PlayerFactory.create(this, setup.highResOutput, settings.pauseOnDisconnect, audioSessionId, isMain = true, outputRate).apply {
+        return PlayerFactory.create(this, setup.highResOutput, setup.floatProcessing, settings.pauseOnDisconnect, audioSessionId, isMain = true, outputRate).apply {
             setShuffleOrder(QueueShuffleOrder.startingAt(0, null))
         }
     }
@@ -182,7 +182,7 @@ class PlaybackService : MediaLibraryService() {
         val oldSetup = audioSetup
         val newSetup = AudioSetup.of(new)
         audioSetup = newSetup
-        if (newSetup.highResOutput != oldSetup.highResOutput) {
+        if (newSetup.highResOutput != oldSetup.highResOutput || newSetup.floatProcessing != oldSetup.floatProcessing) {
             rebuildPlayer(newSetup)
         } else if (newSetup.outputRateHz != oldSetup.outputRateHz) {
             outputRate.targetRateHz = newSetup.outputRateHz
