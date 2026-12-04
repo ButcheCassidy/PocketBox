@@ -1,18 +1,15 @@
 // Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Strict 1.0.0. See LICENSE.
 package io.github.butchecassidy.pocketbox.playback
 
-import android.net.Uri
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.ParserException
 import androidx.media3.common.util.ParsableByteArray
 import androidx.media3.common.util.Util
-import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorInput
 import androidx.media3.extractor.ExtractorOutput
-import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.PositionHolder
 import androidx.media3.extractor.SeekMap
 import androidx.media3.extractor.SeekPoint
@@ -20,16 +17,6 @@ import androidx.media3.extractor.TrackOutput
 import io.github.butchecassidy.pocketbox.data.scan.tags.PcmContainerReader
 import kotlin.math.max
 import kotlin.math.min
-
-/** Media3's built-in extractors plus [AiffExtractor], which Media3 doesn't ship. */
-class PocketExtractorsFactory : ExtractorsFactory {
-    private val defaults = DefaultExtractorsFactory()
-
-    override fun createExtractors(): Array<Extractor> = defaults.createExtractors() + AiffExtractor()
-
-    override fun createExtractors(uri: Uri, responseHeaders: Map<String, List<String>>): Array<Extractor> =
-        defaults.createExtractors(uri, responseHeaders) + AiffExtractor()
-}
 
 /**
  * Plays uncompressed AIFF and AIFF-C (16/24/32-bit integer, big- or little-endian, and 32-bit float).

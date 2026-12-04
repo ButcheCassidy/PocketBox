@@ -2,10 +2,12 @@
 package io.github.butchecassidy.pocketbox.data.scan.integrity
 
 import io.github.butchecassidy.pocketbox.data.scan.tags.BinaryReader
+import io.github.butchecassidy.pocketbox.data.scan.tags.Id3Reader
 import io.github.butchecassidy.pocketbox.data.scan.tags.MalformedAudioException
+import io.github.butchecassidy.pocketbox.data.scan.tags.Mp4TagBoxes
 import io.github.butchecassidy.pocketbox.data.scan.tags.startsWithAscii
 
-/** Structure checks for FLAC, Ogg, MP4/M4A, WAV and AIFF. Pictures and text are checked separately. */
+/** Structure checks for FLAC, Ogg, MP4/M4A, WAV, AIFF and raw AAC. Pictures and text are checked separately. */
 internal object ContainerChecks {
 
     // ---- FLAC ----
@@ -23,8 +25,11 @@ internal object ContainerChecks {
             val end = start + length
             if (end > reader.size) throw MalformedAudioException("FLAC block runs past the end of the file")
             when (type) {
-                // Stream info, seek table, Vorbis comments, cue sheet and pictures are all normal.
-                0, 3, 4, 5, 6 -> Unit
+                // Stream info, seek table, Vorbis comments, cue sheet and pictures are all normal. All but
+                // the stream info are also checked for code (1.2.1); for pictures, everything but the image.
+                0 -> Unit
+                3, 4, 5 -> report.scanForCode(reader, start, end, "FLAC metadata block type $type")
+                6 -> flacPictureFields(reader, start, end, report)
                 1 -> report.checkPadding(reader, start, end, "FLAC padding")
                 2 -> {
                     val id = String(reader.peek(start, 4), Charsets.ISO_8859_1)
@@ -52,6 +57,21 @@ internal object ContainerChecks {
             report.add(IntegrityIssue.DATA_AFTER_AUDIO, "after the last FLAC frame")
             report.scanForCode(reader, maxOf(pos, audioEnd - FLAC_TAIL_WINDOW), audioEnd, "the end of the file")
         }
+    }
+
+    /** A FLAC picture block: its text fields and anything after the image are checked; the image itself is checked as art. */
+    private fun flacPictureFields(reader: BinaryReader, start: Long, end: Long, report: Report) {
+        var at = start + 4
+        val mimeLength = u32(reader.peek(at, 4).takeIf { it.size == 4 } ?: return, 0, littleEndian = false)
+        at += 4 + mimeLength
+        if (at + 4 > end) return report.scanForCode(reader, start, end, "a FLAC picture block")
+        val descriptionLength = u32(reader.peek(at, 4), 0, littleEndian = false)
+        at += 4 + descriptionLength + 16
+        if (at + 4 > end) return report.scanForCode(reader, start, end, "a FLAC picture block")
+        val dataLength = u32(reader.peek(at, 4), 0, littleEndian = false)
+        val dataStart = at + 4
+        report.scanForCode(reader, start, dataStart, "a FLAC picture block's text")
+        if (dataStart + dataLength < end) report.scanForCode(reader, dataStart + dataLength, end, "a FLAC picture block, after the image")
     }
 
     /**
@@ -108,9 +128,11 @@ internal object ContainerChecks {
         // The first pages announce every stream in the file; only audio (plus the Skeleton index) is expected.
         var pos = 0L
         var audioStreams = 0
+        val serials = HashSet<Int>()
         for (i in 0 until MAX_OGG_STREAMS) {
             val page = oggPage(reader, pos) ?: throw MalformedAudioException("Ogg page is damaged")
             if (!page.beginsStream) break
+            serials += page.serial
             val body = reader.peek(page.bodyStart, 8)
             when {
                 oggAudioCodecs.any { body.startsWithAscii(it) } -> audioStreams++
@@ -125,10 +147,37 @@ internal object ContainerChecks {
         if (!oggEndsCleanly(reader, end)) {
             report.add(IntegrityIssue.DATA_AFTER_AUDIO, "after the last Ogg page")
             report.scanForCode(reader, maxOf(0, end - OGG_TAIL_WINDOW), end, "the end of the file")
+        } else {
+            strayOggPages(reader, end, serials, report)
         }
     }
 
-    private class OggPage(val beginsStream: Boolean, val bodyStart: Long, val end: Long)
+    /**
+     * A valid-looking page tacked on at the end, belonging to no stream the file announced, is checked for
+     * code (1.2.1). A stream that starts later in the file (a chained file) is accepted as a new stream.
+     */
+    private fun strayOggPages(reader: BinaryReader, end: Long, serials: MutableSet<Int>, report: Report) {
+        val windowStart = maxOf(0, end - OGG_TAIL_WINDOW)
+        val bytes = reader.peek(windowStart, (end - windowStart).toInt())
+        var i = 0
+        while (i <= bytes.size - 4) {
+            if (!bytes.startsWithAscii("OggS", i)) {
+                i++
+                continue
+            }
+            val page = oggPage(reader, windowStart + i)
+            if (page == null) {
+                i++
+                continue
+            }
+            // A later stream (a chained file) is accepted only if it's audio; anything else is checked.
+            if (page.beginsStream && oggAudioCodecs.any { reader.peek(page.bodyStart, 8).startsWithAscii(it) }) serials += page.serial
+            if (page.serial !in serials) report.scanForCode(reader, page.bodyStart, page.end, "an Ogg page of an unannounced stream")
+            i = maxOf(i + 1, (page.end - windowStart).toInt())
+        }
+    }
+
+    private class OggPage(val beginsStream: Boolean, val bodyStart: Long, val end: Long, val serial: Int)
 
     private fun oggPage(reader: BinaryReader, at: Long): OggPage? {
         val header = reader.peek(at, 27)
@@ -137,7 +186,8 @@ internal object ContainerChecks {
         val lacing = reader.peek(at + 27, segments)
         if (lacing.size < segments) return null
         val bodyStart = at + 27 + segments
-        return OggPage(header[5].toInt() and 0x02 != 0, bodyStart, bodyStart + lacing.sumOf { it.toInt() and 0xFF })
+        val serial = u32(header, 14, littleEndian = true).toInt()
+        return OggPage(header[5].toInt() and 0x02 != 0, bodyStart, bodyStart + lacing.sumOf { it.toInt() and 0xFF }, serial)
     }
 
     /** Ogg pages carry their own length, so the pages near the end must chain exactly to the end. */
@@ -179,7 +229,14 @@ internal object ContainerChecks {
                 return
             }
             when (box.type) {
-                "moov" -> mp4Tracks(reader, box.bodyStart, box.end, report)
+                "moov" -> {
+                    mp4Tracks(reader, box.bodyStart, box.end, report)
+                    mp4MovieExtras(reader, box.bodyStart, box.end, report)
+                }
+                // Normal boxes holding descriptions or tags are checked for code too (1.2.1); the media
+                // data, fragments and indexes are not (audio and tables, never code).
+                "udta", "meta" -> mp4Metadata(reader, box, report, 0)
+                "ftyp", "wide", "pdin", "prft" -> report.scanForCode(reader, box.bodyStart, box.end, "an MP4 '${box.type}' box")
                 in normalTopLevelBoxes -> Unit
                 "free", "skip" -> report.scanForCode(reader, box.bodyStart, box.end, "an MP4 '${box.type}' box")
                 "uuid" -> {
@@ -195,7 +252,7 @@ internal object ContainerChecks {
         }
     }
 
-    private class Box(val type: String, val bodyStart: Long, val end: Long)
+    private class Box(val type: String, val start: Long, val bodyStart: Long, val end: Long)
 
     /** Reads a box header at [at]; null if it isn't a sensible box inside [limit]. */
     private fun mp4Box(reader: BinaryReader, at: Long, limit: Long): Box? {
@@ -218,7 +275,7 @@ internal object ContainerChecks {
             if (type == "mdat") throw MalformedAudioException("the audio data is cut off")
             return null
         }
-        return Box(type, at + headerLength, at + size)
+        return Box(type, at, at + headerLength, at + size)
     }
 
     /** Looks at each track's handler: audio, chapters and text are normal; video or anything else is reported. */
@@ -239,6 +296,51 @@ internal object ContainerChecks {
             }
         }
     }
+
+    /** The movie box's children other than tracks (movie header, tags): checked for code. */
+    private fun mp4MovieExtras(reader: BinaryReader, start: Long, end: Long, report: Report) {
+        forEachChild(reader, start, end) { child ->
+            when (child.type) {
+                "trak" -> Unit
+                "udta", "meta" -> mp4Metadata(reader, child, report, 0)
+                else -> report.scanForCode(reader, child.bodyStart, child.end, "MP4 box '${child.type}'")
+            }
+        }
+    }
+
+    /**
+     * Tag boxes (udta, meta, ilst and their items) are walked so every value is checked for code, except
+     * cover art ('covr'), which the art check covers.
+     */
+    private fun mp4Metadata(reader: BinaryReader, box: Box, report: Report, depth: Int) {
+        // Huge tag boxes (very large cover art) skip this one check; the player's own check still applies.
+        if ((box.type == "udta" || box.type == "ilst") && box.end - box.start <= BinaryReader.MAX_SINGLE_READ) {
+            val bytes = reader.peek(box.start, (box.end - box.start).toInt())
+            // A tag box the player's MP4 parser would loop on (fuzz finding, 1.2.1).
+            if (Mp4TagBoxes.isUnsafe(bytes, (box.bodyStart - box.start).toInt(), bytes.size)) {
+                return report.add(IntegrityIssue.DAMAGED, "an MP4 tag box with an impossible size")
+            }
+        }
+        if (depth > MAX_META_DEPTH) return report.scanForCode(reader, box.bodyStart, box.end, "MP4 box '${box.type}'")
+        // 'meta' is usually a full box (4 bytes of version and flags before its children), but not always.
+        val childrenStart = if (box.type == "meta" && reader.peek(box.bodyStart, 4).all { it.toInt() == 0 }) box.bodyStart + 4 else box.bodyStart
+        val container = box.type in mp4TagContainers || depth > 0 && box.type != "data"
+        if (!container) return report.scanForCode(reader, box.bodyStart, box.end, "MP4 box '${box.type}'")
+        var pos = childrenStart
+        var count = 0
+        while (pos + 8 <= box.end && count++ < MAX_BOXES) {
+            val child = mp4Box(reader, pos, box.end) ?: return report.scanForCode(reader, pos, box.end, "MP4 box '${box.type}'")
+            when {
+                child.type == "covr" -> Unit
+                child.type in mp4TagContainers -> mp4Metadata(reader, child, report, depth + 1)
+                box.type == "ilst" -> mp4Metadata(reader, child, report, depth + 1)
+                else -> report.scanForCode(reader, child.bodyStart, child.end, "MP4 box '${child.type}'")
+            }
+            pos = child.end
+        }
+    }
+
+    private val mp4TagContainers = setOf("udta", "meta", "ilst")
 
     private inline fun forEachChild(reader: BinaryReader, start: Long, end: Long, block: (Box) -> Unit) {
         var pos = start
@@ -265,6 +367,7 @@ internal object ContainerChecks {
         val rf64 = header.startsWithAscii("RF64")
         var formEnd = 8 + u32(header, 4, littleEndian = wave)
         var dataSize64 = -1L
+        var sawAudio = false
         var pos = 12L
         var chunks = 0
         while (pos + 8 <= minOf(formEnd, reader.size) && chunks++ < MAX_CHUNKS) {
@@ -292,7 +395,13 @@ internal object ContainerChecks {
                     report.add(IntegrityIssue.APPLICATION_DATA, "AIFF application chunk (${Report.sizeLabel(size)})")
                     report.scanForCode(reader, start, end, "an AIFF application chunk")
                 }
-                (wave && id in normalWaveChunks) || (!wave && id in normalAiffChunks) -> Unit
+                // The audio itself is never scanned; every other normal chunk (text, markers, broadcast and
+                // iXML metadata) is checked for code too (1.2.1).
+                (id == "data" || id == "SSND") && !sawAudio -> sawAudio = true
+                (wave && id in normalWaveChunks) || (!wave && id in normalAiffChunks) -> {
+                    if (size > Report.MAX_SCAN_BYTES) report.add(IntegrityIssue.OVERSIZED, "chunk '$id' (${Report.sizeLabel(size)})")
+                    report.scanForCode(reader, start, end, "chunk '$id'")
+                }
                 else -> {
                     if (size > Report.LARGE_BLOCK) report.add(IntegrityIssue.UNKNOWN_BLOCK, "chunk '$id' (${Report.sizeLabel(size)})")
                     report.scanForCode(reader, start, end, "chunk '$id'")
@@ -316,6 +425,90 @@ internal object ContainerChecks {
 
     private fun u64le(b: ByteArray, at: Int): Long = (0..7).fold(0L) { acc, k -> acc or ((b[at + k].toLong() and 0xFF) shl (8 * k)) }
 
+    // ---- Raw AAC (ADTS) ----
+
+    /** True when [b] starts with an ADTS frame header: the 12-bit sync word and layer 0. */
+    fun isAdtsHeader(b: ByteArray): Boolean =
+        b.size >= 2 && b[0].toInt() and 0xFF == 0xFF && b[1].toInt() and 0xF6 == 0xF0
+
+    /**
+     * Walks every raw AAC frame the way Media3's parser does: frame to frame by the length in each
+     * header, past ID3 tags, and on to the next sync word when a frame is lost. A frame claiming to be
+     * shorter than its own header makes that parser misbehave (fuzz finding C, 1.2.1), so the file is
+     * held back as damaged. Unexplained bytes after the last frame are checked for code.
+     */
+    fun adts(reader: BinaryReader, start: Long, report: Report) {
+        val end = Footers.strip(reader, reader.size, report)
+        val bytes = ByteWindow(reader, end)
+        var pos = start
+        var framesEnd = start
+        var rateIndex = -1
+        // Like Media3: until a frame is found (at the start, or after a sample-rate change) a candidate
+        // with an impossible length is just skipped; once in step, one is accepted blindly, and that is the hang.
+        var inStep = false
+        while (pos + ADTS_HEADER <= end) {
+            val b1 = bytes[pos + 1]
+            when {
+                bytes[pos] == 0xFF && b1 and 0xF6 == 0xF0 -> {
+                    val rate = (bytes[pos + 2] shr 2) and 0x0F
+                    if (rateIndex == -1) rateIndex = rate
+                    // Media3 ignores a sync word whose sample rate differs from the first frame's.
+                    if (rate != rateIndex) {
+                        inStep = false
+                        pos++
+                        continue
+                    }
+                    val length = ((bytes[pos + 3] and 0x03) shl 11) or (bytes[pos + 4] shl 3) or (bytes[pos + 5] shr 5)
+                    val header = if (b1 and 0x01 != 0) ADTS_HEADER else ADTS_HEADER + 2
+                    if (length < header) {
+                        if (!inStep) {
+                            pos++
+                            continue
+                        }
+                        report.add(IntegrityIssue.DAMAGED, "a raw AAC frame shorter than its own header")
+                        return
+                    }
+                    inStep = true
+                    pos += length
+                    framesEnd = pos
+                }
+                bytes[pos] == 'I'.code && b1 == 'D'.code && bytes[pos + 2] == '3'.code -> {
+                    val tag = Id3Reader.tagLength(reader, pos)
+                    if (tag > 0) {
+                        IntegrityInspector.id3(reader, pos, report)
+                        pos += tag
+                        framesEnd = pos
+                    } else {
+                        pos++
+                    }
+                }
+                else -> pos++
+            }
+        }
+        if (framesEnd < end) report.scanForCode(reader, framesEnd, end, "data after the audio")
+    }
+
+    /** Reads [reader] byte by byte through a buffer; -1 past [end]. */
+    private class ByteWindow(private val reader: BinaryReader, private val end: Long) {
+        private var start = 0L
+        private var data = ByteArray(0)
+
+        operator fun get(at: Long): Int {
+            if (at >= end) return -1
+            if (at < start || at >= start + data.size) {
+                start = at
+                data = reader.peek(at, minOf(WINDOW.toLong(), end - at).toInt())
+                if (data.isEmpty()) return -1
+            }
+            return data[(at - start).toInt()].toInt() and 0xFF
+        }
+
+        private companion object {
+            const val WINDOW = 256 * 1024
+        }
+    }
+
+    private const val ADTS_HEADER = 7
     private const val MAX_FLAC_BLOCKS = 1024
     private const val FLAC_HEAD_WINDOW = 64 * 1024
     private const val FLAC_TAIL_WINDOW = 256L * 1024
@@ -323,6 +516,7 @@ internal object ContainerChecks {
     private const val MAX_OGG_STREAMS = 16
     private const val OGG_TAIL_WINDOW = 128L * 1024
     private const val MAX_BOXES = 4096
+    private const val MAX_META_DEPTH = 8
     private const val MAX_CHUNKS = 4096
 }
 

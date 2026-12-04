@@ -109,4 +109,24 @@ class LrcParserTest {
         assertEquals(1, lyrics.indexAt(8_999))
         assertEquals(2, lyrics.indexAt(60_000))
     }
+
+    @Test(timeout = 10_000)
+    fun `a crafted line with thousands of stamps and word tags stays small (fuzz finding G)`() {
+        val stamps = (0 until 4_000).joinToString("") { String.format(java.util.Locale.ROOT, "[%02d:%02d.00]", it / 60 % 100, it % 60) }
+        val words = (0 until 4_000).joinToString("") { "<00:01.00>w" }
+        val lyrics = LrcParser.parse(stamps + words) as Lyrics.Synced
+        assertEquals(64, lyrics.lines.size)
+        // Too many word stamps for one line: it shows as plain synced text, in full, never cut off.
+        assertTrue(lyrics.lines.all { it.words.isEmpty() })
+        assertEquals("w".repeat(4_000), lyrics.lines.first().text)
+        val lead = LrcParser.parse("[00:01.00]x <00:01.00>a" + "<00:02.00>w".repeat(511)) as Lyrics.Synced
+        assertTrue(lead.lines.single().words.size <= 512)
+    }
+
+    @Test
+    fun `ordinary repeated lines keep every word stamp, shifted`() {
+        val lyrics = LrcParser.parse("[00:10.00][00:20.00]<00:10.00>Hello <00:10.50>world") as Lyrics.Synced
+        assertEquals(listOf(10_000L, 10_500L), lyrics.lines[0].words.map { it.timeMs })
+        assertEquals(listOf(20_000L, 20_500L), lyrics.lines[1].words.map { it.timeMs })
+    }
 }

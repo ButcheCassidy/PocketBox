@@ -50,12 +50,22 @@ internal class Report {
         CodeSignatures.find(bytes)?.let { add(IntegrityIssue.PROGRAM_CODE, "$it in $where") }
     }
 
+    /**
+     * For text (tag values, comments, lyrics): only programs, archives and script first lines are looked
+     * for, never words like "<script" a lyric or note could quote (text tags are checked for those separately).
+     */
+    fun scanTextForCode(bytes: ByteArray, where: String) {
+        CodeSignatures.find(bytes, text = true)?.let { add(IntegrityIssue.PROGRAM_CODE, "$it in $where") }
+    }
+
     /** The same, for a region of the file read in chunks (capped, so huge regions stay fast). */
     fun scanForCode(reader: BinaryReader, start: Long, end: Long, where: String) {
         var at = start
         val stop = minOf(end, start + MAX_SCAN_BYTES)
         while (at < stop) {
-            val chunk = reader.peek(at, minOf(CHUNK.toLong(), stop - at + OVERLAP).toInt())
+            // Each read overlaps the next by OVERLAP bytes, so a signature split across two reads is still
+            // seen, and never reaches past [end] (1.2.1).
+            val chunk = reader.peek(at, minOf(CHUNK + OVERLAP, stop - at).toInt())
             if (chunk.isEmpty()) return
             CodeSignatures.find(chunk)?.let { return add(IntegrityIssue.PROGRAM_CODE, "$it in $where") }
             at += CHUNK
@@ -112,7 +122,7 @@ internal class Report {
 
         /** Size above which an unrecognised block is reported even if nothing inside it looks like code. */
         const val LARGE_BLOCK = 64L * 1024
-        private val scriptMarkers = listOf("<script", "<?php", "javascript:", "<iframe")
+        private val scriptMarkers = listOf("<script", "<?php", "javascript:", "<iframe", "#!/bin/", "#!/usr/bin/", "#!/system/bin/")
 
         fun sizeLabel(bytes: Long): String = when {
             bytes >= 1024 * 1024 -> "%.1f MB".format(Locale.ROOT, bytes / (1024.0 * 1024.0))
@@ -124,10 +134,11 @@ internal class Report {
 
 /** Recognises the start of programs and archives by their fixed "magic" bytes. */
 internal object CodeSignatures {
-    private class Signature(val bytes: ByteArray, val label: String)
+    /** [inText]: also looked for inside text, where only binary magic and script first lines can't occur by chance. */
+    private class Signature(val bytes: ByteArray, val label: String, val inText: Boolean)
 
-    private fun sig(label: String, vararg values: Int) = Signature(ByteArray(values.size) { values[it].toByte() }, label)
-    private fun ascii(label: String, text: String) = Signature(text.toByteArray(Charsets.ISO_8859_1), label)
+    private fun sig(label: String, vararg values: Int) = Signature(ByteArray(values.size) { values[it].toByte() }, label, inText = true)
+    private fun ascii(label: String, text: String, inText: Boolean = false) = Signature(text.toByteArray(Charsets.ISO_8859_1), label, inText)
 
     private val signatures = listOf(
         sig("a Linux or Android program", 0x7F, 'E'.code, 'L'.code, 'F'.code),
@@ -141,15 +152,19 @@ internal object CodeSignatures {
         ascii("a PDF document", "%PDF-"),
         ascii("web script code", "<script"),
         ascii("server script code", "<?php"),
+        // Shell scripts have no binary signature; their usual first line is what gives them away (1.2.1).
+        ascii("a shell script", "#!/bin/", inText = true),
+        ascii("a shell script", "#!/usr/bin/", inText = true),
+        ascii("a shell script", "#!/system/bin/", inText = true),
     )
 
     /** Describes the first program or archive found in [data], or null if there is none. */
-    fun find(data: ByteArray): String? {
+    fun find(data: ByteArray, text: Boolean = false): String? {
         for (i in data.indices) {
             val b = data[i]
             if (b == 'M'.code.toByte() && isWindowsProgram(data, i)) return "a Windows program"
             for (s in signatures) {
-                if (b == s.bytes[0] && matches(data, i, s.bytes)) return s.label
+                if ((!text || s.inText) && b == s.bytes[0] && matches(data, i, s.bytes)) return s.label
             }
         }
         return null

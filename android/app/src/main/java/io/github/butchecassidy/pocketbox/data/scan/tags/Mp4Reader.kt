@@ -67,7 +67,8 @@ object Mp4Reader {
         } else if (size == 0L) {
             size = parentEnd - at
         }
-        if (size < header || at + size > parentEnd) return null
+        // Written as a subtraction so a 64-bit size near Long.MAX_VALUE can't overflow past the check.
+        if (size < header || size > parentEnd - at) return null
         return Atom(type, at, at + header, at + size)
     }
 
@@ -122,7 +123,8 @@ object Mp4Reader {
             reader.u32be() to reader.u32be()
         }
         if (timescale <= 0 || duration <= 0 || duration == 0xFFFFFFFFL) return null
-        return duration * 1000 / timescale
+        // A crafted 64-bit duration would overflow "duration * 1000".
+        return Math.multiplyHigh(duration, 1000L).takeIf { it == 0L }?.let { duration * 1000 / timescale }
     }
 
     private fun readHandler(reader: BinaryReader, atom: Atom, state: State) {
