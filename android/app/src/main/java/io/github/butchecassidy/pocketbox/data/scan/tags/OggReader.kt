@@ -35,9 +35,11 @@ object OggReader {
 
         val granule = lastGranule(reader, first.serial)
         val durationMs = when {
-            granule <= 0 -> null
+            // A crafted last granule position would overflow "granule * 1000".
+            granule <= 0 || granule > Long.MAX_VALUE / 1000 -> null
             isOpus -> ((granule - preSkip) * 1000 / OPUS_RATE).takeIf { it > 0 }
-            else -> stream.sampleRateHz?.let { granule * 1000 / it }
+            // A crafted header can claim a sample rate of 0: no duration then, rather than a division by zero.
+            else -> stream.sampleRateHz?.takeIf { it > 0 }?.let { granule * 1000 / it }
         }
         return stream.copy(
             durationMs = durationMs,
