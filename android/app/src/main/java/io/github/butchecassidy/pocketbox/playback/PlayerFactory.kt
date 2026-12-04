@@ -28,23 +28,24 @@ object PlayerFactory {
         .build()
 
     /**
-     * @param highResOutput when true, 24- and 32-bit audio reaches Android at full resolution (as float
-     *   PCM, which carries 24-bit samples exactly) instead of being cut to 16 bits. Media3 can't apply
-     *   speed, pitch, silence skipping or the output-rate converter to it then, so the service only asks
-     *   for it when none of those is in use (and always for bit-perfect USB output). 16-bit sources
-     *   are unaffected either way.
+     * @param highResOutput when true, decoders hand over float and 24- and 32-bit audio reaches Android at
+     *   full resolution (float carries 24-bit samples exactly) instead of being cut to 16 bits.
+     * @param floatProcessing when true (1.2.1, everything but bit-perfect USB and audiobook silence
+     *   skipping), every song goes to Android as 32-bit float through [FloatOutputSink]: up-sampling runs
+     *   in float, and speed and pitch are applied by Android's own audio output, which works in float.
      * @param isMain the session's player manages audio focus; the crossfade helper never does.
      * @param outputRate the up-sampling converter for this player (off unless its target is set).
      */
     fun create(
         context: Context,
         highResOutput: Boolean,
+        floatProcessing: Boolean,
         pauseOnDisconnect: Boolean,
         audioSessionId: Int,
         isMain: Boolean,
         outputRate: OutputRateProcessor = OutputRateProcessor(),
     ): ExoPlayer {
-        val renderers = AudioOnlyRenderersFactory(context, highResOutput, outputRate)
+        val renderers = AudioOnlyRenderersFactory(context, highResOutput, floatProcessing, outputRate)
             .setMediaCodecSelector(audioCodecSelector)
             // If a decoder fails to start or dies, try the next one (for ALAC: the software decoder).
             .setEnableDecoderFallback(true)
@@ -88,20 +89,32 @@ object PlayerFactory {
     private class AudioOnlyRenderersFactory(
         context: Context,
         private val highResOutput: Boolean,
+        private val floatProcessing: Boolean,
         private val outputRate: OutputRateProcessor,
     ) : DefaultRenderersFactory(context) {
         override fun buildAudioSink(
             context: Context,
             enableFloatOutput: Boolean,
             enableAudioOutputPlaybackParams: Boolean,
-        ): AudioSink = DefaultAudioSink.Builder(context)
-            .setEnableFloatOutput(highResOutput)
-            .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
-            // The usual Media3 chain (silence skipping, then speed and pitch), with the rate converter first.
-            .setAudioProcessorChain(
-                DefaultAudioSink.DefaultAudioProcessorChain(arrayOf(outputRate), SilenceSkippingAudioProcessor(), SonicAudioProcessor()),
-            )
-            .build()
+        ): AudioSink {
+            if (floatProcessing) {
+                // Everything reaches the sink as float, so Media3's 16-bit chain never runs: the rate
+                // converter runs in FloatOutputSink instead, and speed and pitch in Android's audio output.
+                val sink = DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(true)
+                    .setEnableAudioOutputPlaybackParameters(true)
+                    .build()
+                return FloatOutputSink(sink, outputRate)
+            }
+            return DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(highResOutput)
+                .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                // The usual Media3 chain (silence skipping, then speed and pitch), with the rate converter first.
+                .setAudioProcessorChain(
+                    DefaultAudioSink.DefaultAudioProcessorChain(arrayOf(outputRate), SilenceSkippingAudioProcessor(), SonicAudioProcessor()),
+                )
+                .build()
+        }
 
         override fun buildVideoRenderers(
             context: Context,
@@ -129,20 +142,20 @@ object PlayerFactory {
 }
 
 /** What the audio output must look like for one set of settings. */
-data class AudioSetup(val highResOutput: Boolean, val outputRateHz: Int?) {
+data class AudioSetup(val highResOutput: Boolean, val outputRateHz: Int?, val floatProcessing: Boolean = false) {
     companion object {
-        private const val UNITY_TOLERANCE = 0.001f
-
         /**
-         * Full-resolution output whenever nothing needs Media3's 16-bit processing: bit-perfect mode,
-         * or speed and pitch at 1× with up-sampling and audiobook silence skipping off.
+         * 32-bit float to Android with every song, speed, pitch and up-sampling setting (1.2.1). Two
+         * exceptions: bit-perfect USB keeps each file's own format (converting would break bit-perfect),
+         * and audiobook silence skipping, whose Media3 processor only works in 16-bit.
          */
         fun of(settings: io.github.butchecassidy.pocketbox.domain.model.UserSettings): AudioSetup {
-            val rate = settings.effectiveOutputRateHz
-            val unity = kotlin.math.abs(settings.playbackSpeed - 1f) < UNITY_TOLERANCE &&
-                kotlin.math.abs(settings.playbackPitch - 1f) < UNITY_TOLERANCE
-            val processing = !unity || rate != null || settings.skipSilenceInBooks
-            return AudioSetup(highResOutput = settings.bitPerfect || !processing, outputRateHz = rate)
+            val float = !settings.bitPerfect && !settings.skipSilenceInBooks
+            return AudioSetup(
+                highResOutput = settings.bitPerfect || float,
+                outputRateHz = settings.effectiveOutputRateHz,
+                floatProcessing = float,
+            )
         }
     }
 }

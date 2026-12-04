@@ -22,6 +22,9 @@ class OutputRateProcessor(@Volatile var targetRateHz: Int? = null) : BaseAudioPr
     private var output = FloatArray(0)
     private var dither = 0x2545F491
 
+    /** The rate this processor outputs, once configured and flushed (the input rate when inactive). */
+    val outputSampleRate: Int get() = outputAudioFormat.sampleRate
+
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
         val target = targetRateHz ?: return AudioFormat.NOT_SET
         val supported = inputAudioFormat.encoding == C.ENCODING_PCM_16BIT || inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT

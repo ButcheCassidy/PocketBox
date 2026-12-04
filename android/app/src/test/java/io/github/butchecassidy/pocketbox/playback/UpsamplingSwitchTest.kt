@@ -33,7 +33,9 @@ class UpsamplingSwitchTest {
     fun `switch on means the picked rate`() {
         assertEquals(48_000, AudioSetup.of(UserSettings(upsampling = true, upsampleRate = UpsampleRate.HZ_48000)).outputRateHz)
         assertEquals(96_000, AudioSetup.of(UserSettings(upsampling = true, upsampleRate = UpsampleRate.HZ_96000)).outputRateHz)
-        assertFalse(AudioSetup.of(UserSettings(upsampling = true)).highResOutput)
+        // 1.2.1: up-sampling runs in float, so the output stays 32-bit float.
+        assertTrue(AudioSetup.of(UserSettings(upsampling = true)).highResOutput)
+        assertTrue(AudioSetup.of(UserSettings(upsampling = true)).floatProcessing)
     }
 
     @Test
@@ -41,18 +43,21 @@ class UpsamplingSwitchTest {
         val setup = AudioSetup.of(UserSettings(upsampling = true, upsampleRate = UpsampleRate.HZ_96000, bitPerfect = true))
         assertNull(setup.outputRateHz)
         assertTrue(setup.highResOutput)
+        assertFalse("bit-perfect keeps the file's own format", setup.floatProcessing)
     }
 
     @Test
-    fun `speed or pitch away from 1x uses the processed path, at 1x full resolution`() {
-        assertFalse(AudioSetup.of(UserSettings(playbackSpeed = 1.25f)).highResOutput)
-        assertFalse(AudioSetup.of(UserSettings(playbackPitch = 0.9f)).highResOutput)
-        assertTrue(AudioSetup.of(UserSettings(playbackSpeed = 1.0000001f)).highResOutput)
+    fun `speed and pitch keep 32-bit float output (1_2_1)`() {
+        for (settings in listOf(UserSettings(playbackSpeed = 1.25f), UserSettings(playbackPitch = 0.9f), UserSettings())) {
+            assertTrue(AudioSetup.of(settings).highResOutput)
+            assertTrue(AudioSetup.of(settings).floatProcessing)
+        }
     }
 
     @Test
     fun `audiobook silence skipping keeps the processed path so it works on 24-bit files`() {
         assertFalse(AudioSetup.of(UserSettings(skipSilenceInBooks = true)).highResOutput)
+        assertFalse(AudioSetup.of(UserSettings(skipSilenceInBooks = true)).floatProcessing)
         assertNull(AudioSetup.of(UserSettings(skipSilenceInBooks = true)).outputRateHz)
     }
 
