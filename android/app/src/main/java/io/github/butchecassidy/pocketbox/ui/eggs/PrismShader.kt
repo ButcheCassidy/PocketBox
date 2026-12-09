@@ -65,23 +65,28 @@ half4 main(float2 fragCoord) {
  * in an offscreen layer and scaled back up. Fewer pixels are shaded, so the work drops with the scale.
  */
 @Composable
-fun PrismOverlay(profile: PrismProfile, alpha: Float, modifier: Modifier = Modifier) {
+fun PrismOverlay(profile: PrismProfile, alpha: Float, modifier: Modifier = Modifier, playing: Boolean = true) {
     if (alpha <= 0f || Build.VERSION.SDK_INT < 33) return
-    if (profile.animate) RequestFrameRate(profile.targetFps)
+    val moving = profile.animate && playing
+    if (moving) RequestFrameRate(profile.targetFps)
     val shader = remember { RuntimeShader(PRISM_SHADER_SRC) }
     val brush = remember(shader) { ShaderBrush(shader) }
     var time by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(profile.animate, profile.targetFps) {
+    LaunchedEffect(profile.animate, profile.targetFps, playing) {
         if (!profile.animate) {
             time = 0f
             return@LaunchedEffect
         }
-        val frameNs = 1_000_000_000L / profile.targetFps
+        // Paused: hold the current frame.
+        if (!playing) return@LaunchedEffect
+        // 90 % of a frame, so vsync jitter does not skip frames at the target rate.
+        val frameNs = 1_000_000_000L / profile.targetFps * 9 / 10
         var start = 0L
         var lastDrawn = Long.MIN_VALUE
         while (true) {
             withFrameNanos { now ->
-                if (lastDrawn == Long.MIN_VALUE) start = now
+                // Continue from the current time, so a power-mode change does not jump the curtains.
+                if (lastDrawn == Long.MIN_VALUE) start = now - (time * 1_000_000_000L).toLong()
                 if (lastDrawn == Long.MIN_VALUE || now - lastDrawn >= frameNs) {
                     lastDrawn = now
                     time = (now - start) / 1_000_000_000f

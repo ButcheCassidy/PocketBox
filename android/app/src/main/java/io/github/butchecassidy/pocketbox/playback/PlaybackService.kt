@@ -66,16 +66,16 @@ class PlaybackService : MediaLibraryService() {
     private lateinit var widgetPublisher: WidgetStatePublisher
     private val mixer = VolumeMixer { volume -> if (::exo.isInitialized) exo.volume = volume }
     private var settings = UserSettings()
+
+    /** Completes once the stored settings have been applied, so a restored queue opens its output with them. */
+    private val settingsApplied = kotlinx.coroutines.CompletableDeferred<Unit>()
     private var audioSetup = AudioSetup.of(settings)
 
     /** The main player's output-rate converter; each player gets its own (see [createPlayer]). */
     private var outputRate = OutputRateProcessor()
 
-    /**
-     * The main player's Spatializer. Task 18 drives it from settings. It is passed to every new player and
-     * applies at the next track.
-     */
-    val spatializer = SpatializerAudioProcessor()
+    /** The main player's Spatializer; each player gets its own (see [createPlayer]). Driven from settings. */
+    private var spatializer = SpatializerAudioProcessor()
     private var audioSessionId = C.AUDIO_SESSION_ID_UNSET
     private var saveJob: Job? = null
     private var errorsInARow = 0
@@ -119,6 +119,7 @@ class PlaybackService : MediaLibraryService() {
         scope.launch { restoreQueue() }
         scope.launch { container.settings.settings.collectLatest(::applySettings) }
         scope.launch { sleepTimer.state.collectLatest { container.sleepTimerState.value = it } }
+        scope.launch { sleepTimer.ended.collectLatest { container.sleepTimerEnds.value = it } }
         scope.launch { container.outputMonitor.reopenRequests.collect { reopenAudioOutput() } }
     }
 
@@ -148,6 +149,11 @@ class PlaybackService : MediaLibraryService() {
     /** A fresh converter per player: a released player resets its own, which must not touch the new one. */
     private fun createPlayer(setup: AudioSetup): ExoPlayer {
         outputRate = OutputRateProcessor(setup.outputRateHz)
+        // Its own Spatializer too, set up before the player can configure its output.
+        spatializer = SpatializerAudioProcessor().apply {
+            setEnabled(settings.spatializerEnabled && setup.floatProcessing)
+            setStrength(settings.spatializerStrength)
+        }
         return PlayerFactory.create(
             this,
             setup.highResOutput,
@@ -185,6 +191,7 @@ class PlaybackService : MediaLibraryService() {
         } else {
             exo.repeatMode = restored.repeatMode
         }
+        settingsApplied.await()
         exo.prepare()
     }
 
@@ -220,6 +227,7 @@ class PlaybackService : MediaLibraryService() {
         effects.apply(new)
         container.outputMonitor.setBitPerfectRequested(new.bitPerfect)
         crossfader.schedule()
+        settingsApplied.complete(Unit)
     }
 
     private fun updateReplayGain() {

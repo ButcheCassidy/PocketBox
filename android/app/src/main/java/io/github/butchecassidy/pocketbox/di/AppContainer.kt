@@ -63,6 +63,9 @@ class AppContainer(context: Context) {
 
     // State shared between the playback service and the UI (both run in this one process).
     val sleepTimerState = MutableStateFlow<SleepTimerState>(SleepTimerState.Off)
+
+    /** Counts sleep-timer endings (mirrored from the service). */
+    val sleepTimerEnds = MutableStateFlow(0)
     val playbackMessages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val widgetState = MutableStateFlow<WidgetSnapshot?>(null)
     val widgetRefresher by lazy { WidgetRefresher(appContext, appScope) }

@@ -10,7 +10,7 @@
         android:pathData="M3,21 L3,6 L12,3 L21,6 L21,21 Z" />
     <path
         android:fillColor="#FF333333"
-        android:pathData="M6,8 L6,10 L8,10 L8,8 Z M10,8 L10,10 L12,10 L12,8 Z M14,8 L14,10 L16,10 L16,8 Z M18,8 L18,10 L18,10 Z" />
+        android:pathData="M6,8 L6,10 L8,10 L8,8 Z M10,8 L10,10 L12,10 L12,8 Z M14,8 L14,10 L16,10 L16,8 Z M17,8 L17,10 L19,10 L19,8 Z" />
     <path
         android:fillColor="#FF333333"
         android:pathData="M6,21 L6,16 Q6,13 9,13 Q12,13 12,16 L12,21 Z M14,21 L14,16 Q14,13 17,13 Q20,13 20,16 L20,21 Z" />

@@ -1,6 +1,8 @@
 // Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Strict 1.0.0. See LICENSE.
 package io.github.butchecassidy.pocketbox.ui.eggs
 
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
@@ -185,6 +187,8 @@ fun WalkerThumb(modifier: Modifier = Modifier) {
             painter = painterResource(R.drawable.ic_egg_walker),
             contentDescription = null,
             modifier = Modifier.size(THUMB_ICON_SIZE),
+            // Tinted with the theme's text colour, so the walker shows on dark and light surfaces.
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(MaterialTheme.colorScheme.onSurface),
         )
     }
 }
@@ -256,20 +260,27 @@ fun PrismTrack(progress: Float, amplitude: Float, modifier: Modifier) {
     }
 }
 
-/** The Pink Floyd thumb: a small equilateral triangle that turns at [rotationDeg] and takes its colour from [progress]. */
+/**
+ * The Pink Floyd thumb: a small equilateral triangle that turns at [rotationDeg] (read while drawing, so turning
+ * never recomposes) and takes its colour from [progress].
+ */
 @Composable
-fun TriangleThumb(progress: Float, rotationDeg: Float, modifier: Modifier = Modifier) {
+fun TriangleThumb(progress: Float, rotationDeg: () -> Float, modifier: Modifier = Modifier) {
     Box(modifier.size(THUMB_HEIGHT), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(TRIANGLE_SIZE).graphicsLayer { rotationZ = rotationDeg }) {
-            val side = size.width
-            val path = Path().apply {
-                moveTo(side / 2f, 0f)
-                lineTo(side, side * SQRT_3 / 2f)
-                lineTo(0f, side * SQRT_3 / 2f)
-                close()
-            }
-            drawPath(path, spectrumColorAt(progress))
-        }
+        Spacer(
+            Modifier.size(TRIANGLE_SIZE)
+                .graphicsLayer { rotationZ = rotationDeg() }
+                .drawWithCache {
+                    val side = size.width
+                    val path = Path().apply {
+                        moveTo(side / 2f, 0f)
+                        lineTo(side, side * SQRT_3 / 2f)
+                        lineTo(0f, side * SQRT_3 / 2f)
+                        close()
+                    }
+                    onDrawBehind { drawPath(path, spectrumColorAt(progress)) }
+                },
+        )
     }
 }
 
@@ -323,7 +334,7 @@ internal const val SMOKE_STATIC_WISPS = 3
 private const val SMOKE_LIFETIME_MS = 3_000L
 
 /** A new wisp is released every this many ms while exhaling. */
-private const val SMOKE_PUFF_INTERVAL_MS = 400L
+private const val SMOKE_PUFF_INTERVAL_MS = 200L
 
 /** The glow for a static frame with motion reduced. */
 private const val EMBER_STATIC_GLOW = 0.6f
@@ -363,7 +374,7 @@ fun SmokeTrack(progress: Float, isPlaying: Boolean, profile: PrismProfile, ampli
     // Time only moves while playing, and for SMOKE_LIFETIME_MS after a pause so the wisps in flight finish.
     val stoppedAt = remember { mutableLongStateOf(Long.MAX_VALUE) }
     val frameInterval = frameIntervalMs(profile.targetFps)
-    LaunchedEffect(isPlaying, profile.animate) {
+    LaunchedEffect(isPlaying, profile.animate, frameInterval) {
         if (!profile.animate) return@LaunchedEffect
         if (isPlaying) {
             stoppedAt.longValue = Long.MAX_VALUE
@@ -374,11 +385,13 @@ fun SmokeTrack(progress: Float, isPlaying: Boolean, profile: PrismProfile, ampli
         }
     }
     Box(Modifier.height(height).graphicsLayer { clip = false }) {
-        Canvas(Modifier.fillMaxSize()) {
+        // The wave is built once per size and amplitude; each smoke frame only redraws it.
+        Spacer(Modifier.fillMaxSize().drawWithCache {
+            val wave = wavePath(size.width, size.height / 2f, waveAmplitude, wavelength)
+            onDrawBehind {
             val w = size.width
             val cy = size.height / 2f
             val playedX = progress.coerceIn(0f, 1f) * w
-            val wave = wavePath(w, cy, waveAmplitude, wavelength)
             clipRectPart(0f, playedX, size.height) {
                 drawPath(wave, colors.primary, style = Stroke(strokeWidth, cap = StrokeCap.Round))
             }
@@ -398,7 +411,8 @@ fun SmokeTrack(progress: Float, isPlaying: Boolean, profile: PrismProfile, ampli
                 animate = profile.animate,
             )
             drawEmber(w, cy, strokeWidth, glow)
-        }
+            }
+        })
     }
 }
 

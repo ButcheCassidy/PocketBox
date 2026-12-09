@@ -52,6 +52,8 @@ data class PlayerState(
     val isPlaying: Boolean = false,
     val playWhenReady: Boolean = false,
     val isBuffering: Boolean = false,
+    /** Stopped or finished (nothing will play until the user starts it again); a pause is not idle. */
+    val isIdle: Boolean = true,
     val durationMs: Long = 0,
     val shuffle: Boolean = false,
     val repeat: RepeatMode = RepeatMode.OFF,
@@ -194,6 +196,7 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
             isPlaying = player.isPlaying,
             playWhenReady = player.playWhenReady,
             isBuffering = player.playbackState == Player.STATE_BUFFERING,
+            isIdle = player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED,
             durationMs = player.duration.takeIf { it != C.TIME_UNSET } ?: metadata?.durationMs ?: 0,
             shuffle = player.shuffleModeEnabled,
             repeat = when (player.repeatMode) {

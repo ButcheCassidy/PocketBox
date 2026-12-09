@@ -179,7 +179,8 @@ class SpatializerEngineTest {
         ramped.process(postOut, post)
         val rampOutput = preOut + postOut
         var rampMaxStep = 0.0
-        for (n in pre until pre + rampFrames) {
+        // From the last untouched frame, so the step into the ramp is measured too.
+        for (n in pre - 1 until pre + rampFrames) {
             rampMaxStep = maxOf(rampMaxStep, abs(rampOutput[n * 2].toDouble() - rampOutput[(n + 1) * 2].toDouble()))
         }
 

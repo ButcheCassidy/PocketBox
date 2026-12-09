@@ -26,6 +26,8 @@ class EggMatcherTest {
     fun gunsNRosesMatchesCurlyApostropheAndAnd() {
         assertEquals(Egg.GUNS_N_ROSES, EggMatcher.match("x", "Guns N’ Roses", "", false))
         assertEquals(Egg.GUNS_N_ROSES, EggMatcher.match("x", "Guns and Roses", "", false))
+        assertEquals(Egg.GUNS_N_ROSES, EggMatcher.match("x", "Guns N'Roses", "", false))
+        assertEquals(Egg.GUNS_N_ROSES, EggMatcher.match("x", "Guns N’Roses", "", false))
     }
 
     @Test

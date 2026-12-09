@@ -34,6 +34,11 @@ class SleepTimer(
 ) : Player.Listener {
     private val _state = MutableStateFlow<SleepTimerState>(SleepTimerState.Off)
     val state: StateFlow<SleepTimerState> = _state.asStateFlow()
+
+    private val _ended = MutableStateFlow(0)
+
+    /** Goes up each time the timer stops playback, so the Pink Floyd look can fade out (a pause holds it). */
+    val ended: StateFlow<Int> = _ended.asStateFlow()
     private var job: Job? = null
     private var fadeMessage: PlayerMessage? = null
 
@@ -92,6 +97,7 @@ class SleepTimer(
             _state.value is SleepTimerState.EndOfTrack
         ) {
             cancel()
+            _ended.value++
         }
     }
 
@@ -106,6 +112,7 @@ class SleepTimer(
     private fun finish() {
         player().pause()
         cancel()
+        _ended.value++
     }
 
     companion object {

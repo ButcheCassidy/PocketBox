@@ -45,10 +45,10 @@ object EggMatcher {
         return null
     }
 
-    /** NFKD, no combining marks, curly apostrophes to ', lowercase, punctuation dropped, spaces collapsed, leading "the " dropped. */
+    /** NFKD, no combining marks, apostrophes (straight or curly) to spaces so "N'Roses" splits, lowercase, punctuation dropped, spaces collapsed, leading "the " dropped. */
     private fun normalise(input: String?): String {
         if (input.isNullOrBlank()) return ""
-        val decomposed = Normalizer.normalize(input.replace('’', '\'').replace('‘', '\'').replace('ʼ', '\''), Normalizer.Form.NFKD)
+        val decomposed = Normalizer.normalize(input.replace('’', ' ').replace('‘', ' ').replace('ʼ', ' ').replace('\'', ' '), Normalizer.Form.NFKD)
         val noMarks = decomposed.replace(COMBINING_MARKS, "")
         val lower = noMarks.lowercase(Locale.ROOT)
         val letters = lower.filter { it.isLetterOrDigit() || it == ' ' }

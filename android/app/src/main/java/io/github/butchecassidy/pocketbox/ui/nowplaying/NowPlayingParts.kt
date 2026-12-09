@@ -284,13 +284,24 @@ fun SeekBar(positionMs: Long, durationMs: Long, isPlaying: Boolean, width: Dp, e
     val profile = prismProfileFor(powerSave, reduceMotion)
     // Pink Floyd and Bob Marley straighten the wave over the fade; other eggs keep the normal wave.
     val straight = egg == Egg.PINK_FLOYD || egg == Egg.BOB_MARLEY
+    // After a straight egg ends, the wave also comes back over the 3 s fade.
+    var leavingStraight by remember { mutableStateOf(false) }
+    LaunchedEffect(straight) {
+        if (straight) {
+            leavingStraight = true
+        } else if (leavingStraight) {
+            kotlinx.coroutines.delay(EggFade.FADE_MS)
+            leavingStraight = false
+        }
+    }
     val amplitude by animateFloatAsState(
         targetValue = if (isPlaying && !reduceMotion && !dragging && !straight) 1f else 0f,
-        animationSpec = if (straight) tween(EggFade.FADE_MS.toInt()) else MaterialTheme.motionScheme.slowEffectsSpec(),
+        animationSpec = if (straight || leavingStraight) tween(EggFade.FADE_MS.toInt()) else MaterialTheme.motionScheme.slowEffectsSpec(),
         label = "wave-amplitude",
     )
     val triangleClock = rememberEggClock(
-        running = egg == Egg.PINK_FLOYD && profile.animate,
+        // Paused: the triangle holds still, like the rest of the look.
+        running = egg == Egg.PINK_FLOYD && profile.animate && isPlaying,
         minIntervalMs = frameIntervalMs(profile.targetFps),
     )
     Column(Modifier.width(width).testTag(NowPlayingTags.PROGRESS)) {
@@ -329,7 +340,8 @@ fun SeekBar(positionMs: Long, durationMs: Long, isPlaying: Boolean, width: Dp, e
                     Egg.GUNS_N_ROSES -> RoseThumb()
                     Egg.PINK_FLOYD -> TriangleThumb(
                         progress = thumbState.value,
-                        rotationDeg = if (profile.animate) triangleRotationDeg(triangleClock.longValue) else 0f,
+                        // Read while drawing, so the turning triangle redraws without recomposing.
+                        rotationDeg = { if (profile.animate) triangleRotationDeg(triangleClock.longValue) else 0f },
                     )
                     else -> SliderDefaults.Thumb(interactionSource = remember { MutableInteractionSource() })
                 }
@@ -563,7 +575,8 @@ fun LyricsView(
                         if (active && sweeping) {
                             SweptLyricLine(
                                 line,
-                                lineEndMs(lyrics.lines, index, durationMs),
+                                // The song's end in lyric time, so a timing fix moves it too.
+                                lineEndMs(lyrics.lines, index, if (durationMs > 0) durationMs + offsetMs else durationMs),
                                 lyricsMs,
                                 style.copy(fontWeight = FontWeight.Bold),
                                 colors.primary,

@@ -43,7 +43,8 @@ fun SweptLyricLine(
                 line.text.ifEmpty { "♪" },
                 style = style.sweptBy(sweep, activeColor, restColor),
                 textAlign = TextAlign.Center,
-                modifier = Modifier.offset(y = sweepOffset(sweep, reduceMotion)),
+                // A whole line lifts gradually as the fill advances, then settles at the line's end.
+                modifier = Modifier.offset(y = lineOffset(sweep, reduceMotion)),
             )
         }
         return
@@ -88,3 +89,10 @@ private fun sweepOffset(sweep: Float, reduceMotion: Boolean, ripple: Float = 0f)
 
 /** Share of a neighbouring word's lift that a word follows. */
 private const val RIPPLE = 0.25f
+
+/** Vertical offset of a line-level line: rises steadily with its fill, then settles below rest once sung. */
+private fun lineOffset(sweep: Float, reduceMotion: Boolean): Dp {
+    if (reduceMotion) return 0.dp
+    if (sweep >= 1f) return SETTLE_DP.dp
+    return (-LIFT_DP * sweep.coerceIn(0f, 1f)).dp
+}

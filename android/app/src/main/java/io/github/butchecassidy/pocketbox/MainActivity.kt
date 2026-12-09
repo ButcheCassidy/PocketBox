@@ -1,6 +1,11 @@
 // Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Strict 1.0.0. See LICENSE.
 package io.github.butchecassidy.pocketbox
 
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.core.view.WindowCompat
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.activity.compose.LocalActivity
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -73,6 +78,7 @@ class MainActivity : ComponentActivity() {
                         )
                         PinkFloydPrism(blackFade)
                     }
+                    FadeSystemBars(blackFade.value >= 0.5f)
                 }
             }
         }
@@ -105,13 +111,20 @@ private fun rememberEggFade(): State<Float> {
     val egg by eggs.activeEgg.collectAsStateWithLifecycle()
     val nextIsPinkFloyd by eggs.nextIsPinkFloyd.collectAsStateWithLifecycle()
     val state by container.player.state.collectAsStateWithLifecycle()
-    val position by rememberPositionMs(container.player, state)
-    // Position changes every frame while playing; only this derived value is read here, so the root
-    // recomposes only when the target flips (once per fade in, once per fade out).
+    val floyd = egg == Egg.PINK_FLOYD
+    // The per-frame position is only followed while a Pink Floyd track is current.
+    val position by if (floyd) rememberPositionMs(container.player, state) else remember { mutableLongStateOf(0L) }
+    // A sleep-timer ending fades the look out (a plain pause holds it); playing again brings it back.
+    val ends by container.sleepTimerEnds.collectAsStateWithLifecycle()
+    val endsAtStart = remember { ends }
+    var sleptOut by remember { mutableStateOf(false) }
+    LaunchedEffect(ends) { if (ends != endsAtStart) sleptOut = true }
+    LaunchedEffect(state.isPlaying) { if (state.isPlaying) sleptOut = false }
+    // Position changes every frame while playing; the target only flips at fade boundaries.
     val target by remember {
         derivedStateOf {
             EggFade.blackTarget(
-                active = egg == Egg.PINK_FLOYD && state.hasMedia,
+                active = floyd && state.hasMedia && !state.isIdle && !sleptOut,
                 positionMs = position,
                 durationMs = state.durationMs,
                 nextIsPinkFloyd = nextIsPinkFloyd,
@@ -127,5 +140,31 @@ private fun rememberEggFade(): State<Float> {
  */
 @Composable
 private fun PinkFloydPrism(fade: State<Float>) {
-    PrismOverlay(prismProfileFor(rememberPowerSave().value, LocalReduceMotion.current), alpha = fade.value)
+    if (fade.value <= 0f) return
+    val playing = LocalAppContainer.current.player.state.collectAsStateWithLifecycle().value.isPlaying
+    // Paused: the prism holds its current frame, as the rest of the look does.
+    PrismOverlay(prismProfileFor(rememberPowerSave().value, LocalReduceMotion.current), alpha = fade.value, playing = playing)
+}
+
+/**
+ * While the app is mostly black for the Pink Floyd look, the status and navigation bar icons turn light so they
+ * stay readable; afterwards they go back to what edge-to-edge chose (dark icons on a light system theme).
+ */
+@Composable
+private fun FadeSystemBars(black: Boolean) {
+    val window = LocalActivity.current?.window ?: return
+    val systemDark = isSystemInDarkTheme()
+    var changed by remember { mutableStateOf(false) }
+    LaunchedEffect(black, systemDark) {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        if (black) {
+            bars.isAppearanceLightStatusBars = false
+            bars.isAppearanceLightNavigationBars = false
+            changed = true
+        } else if (changed) {
+            bars.isAppearanceLightStatusBars = !systemDark
+            bars.isAppearanceLightNavigationBars = !systemDark
+            changed = false
+        }
+    }
 }
