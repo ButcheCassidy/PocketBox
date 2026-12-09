@@ -31,7 +31,7 @@ import io.github.butchecassidy.pocketbox.data.scan.tags.Mp4TagBoxes
 
 /**
  * Only audio parsers (FLAC, WAV, MP4/M4A, Ogg, Matroska audio, AMR, raw AAC, AC-3/E-AC-3, AC-4,
- * MP3/MP2), plus [AiffExtractor]. Media3 picks a parser by a file's content, not its name, so the
+ * MP3/MP2), plus [AiffExtractor] and [Id3PrefixedMp4Extractor] (MP4 behind an ID3 tag). Media3 picks a parser by a file's content, not its name, so the
  * video and picture parsers (AVI, FLV, MPEG-TS/PS, JPEG, PNG, HEIF and the rest) are left out: a crafted
  * file can't reach them. Every audio format 1.2.0 could play still plays, even when a file has no or the
  * wrong extension. Order and settings are Media3's own defaults.
@@ -47,10 +47,15 @@ class PocketExtractorsFactory : ExtractorsFactory {
     override fun createExtractors(uri: Uri, responseHeaders: Map<String, List<String>>): Array<Extractor> =
         keep(defaults.createExtractors(uri, responseHeaders))
 
-    internal fun keep(all: Array<Extractor>): Array<Extractor> =
-        (all.filter { extractor -> allowed.any { it.isInstance(extractor) } } + AiffExtractor())
-            .map(::GuardedExtractor)
-            .toTypedArray()
+    internal fun keep(all: Array<Extractor>): Array<Extractor> {
+        val kept = all.filter { extractor -> allowed.any { it.isInstance(extractor) } }.toMutableList()
+        // MP4 behind an ID3 tag goes right after the MP4 parser, before MP3 can claim the file by its tag.
+        val mp4 = kept.indexOfFirst { it is Mp4Extractor }
+        if (mp4 >= 0) {
+            defaults.createExtractors().firstOrNull { it is Mp4Extractor }?.let { kept.add(mp4 + 1, Id3PrefixedMp4Extractor(it)) }
+        }
+        return (kept + AiffExtractor()).map(::GuardedExtractor).toTypedArray()
+    }
 
     internal companion object {
         val allowed = listOf(
@@ -76,7 +81,7 @@ class PocketExtractorsFactory : ExtractorsFactory {
  * Errors are thrown as [ParserException], which Media3 reports as "this file can't be played".
  */
 class GuardedExtractor(delegate: Extractor) : ForwardingExtractor(delegate) {
-    private val checksMp4Tags = delegate is Mp4Extractor || delegate is FragmentedMp4Extractor
+    private val checksMp4Tags = delegate is Mp4Extractor || delegate is FragmentedMp4Extractor || delegate is Id3PrefixedMp4Extractor
     private var furthestPosition = -1L
     private var samplesAtLastCheck = 0L
     private var stalledReads = 0

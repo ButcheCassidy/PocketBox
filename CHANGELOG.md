@@ -9,6 +9,9 @@ All notable changes to Pocket Box are listed here. Versions follow [Semantic Ver
 - Spatializer (Settings → Audio, off by default): wider, roomier stereo for headphones with the centre kept in the middle, and one strength control (Standard 40%). Off leaves the sound untouched, bit for bit. Not available with bit-perfect USB or audiobook Skip silence.
 - Five small surprises for listeners. All matching happens on the phone, from the file's own tags; nothing is looked up online.
 
+### Fixed
+- ALAC and AAC `.m4a` files that start with an ID3 tag (as some stores and taggers write them) are added to the library and play. Before, they were held back as damaged and could not be played.
+
 ## [1.2.1] - 2026-12-04
 
 A security update. Installs over 1.2.0 and keeps your library, playlists, history and settings.

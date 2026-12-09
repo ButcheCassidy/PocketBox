@@ -1,6 +1,7 @@
 // Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Strict 1.0.0. See LICENSE.
 package io.github.butchecassidy.pocketbox.data.scan.integrity
 
+import io.github.butchecassidy.pocketbox.data.scan.tags.OffsetByteSource
 import io.github.butchecassidy.pocketbox.data.scan.tags.ArrayByteSource
 import io.github.butchecassidy.pocketbox.data.scan.tags.AudioFileReader
 import io.github.butchecassidy.pocketbox.data.scan.tags.BinaryReader
@@ -80,6 +81,10 @@ object IntegrityInspector {
         }
         val audioHead = reader.peek(audioStart, 4)
         if (audioHead.startsWithAscii("fLaC")) return ContainerChecks.flac(reader, audioStart, report)
+        // An MP4/M4A prefixed with ID3 (seen from some stores): the MP4 after the tag is checked as an MP4 file.
+        if (audioStart > 0 && reader.peek(audioStart + 4, 4).startsWithAscii("ftyp")) {
+            return ContainerChecks.mp4(BinaryReader(OffsetByteSource(reader.source, audioStart)), report)
+        }
         if (ContainerChecks.isAdtsHeader(audioHead)) return ContainerChecks.adts(reader, audioStart, report)
         val end = Footers.strip(reader, reader.size, report)
         mpegAudio(reader, audioStart, end, report)

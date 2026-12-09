@@ -25,7 +25,7 @@ object AudioFileReader {
         return ParsedAudio(stream, tags)
     }
 
-    /** MP3 (with or without ID3v2), or a FLAC file that a tagger prefixed with ID3. */
+    /** MP3 (with or without ID3v2), or a FLAC or MP4 file that a tagger prefixed with ID3. */
     private fun readId3Prefixed(reader: BinaryReader, tags: RawTags): StreamInfo? {
         var audioStart = 0L
         // Some files carry more than one ID3v2 tag in a row; read them all.
@@ -36,6 +36,10 @@ object AudioFileReader {
         }
         val next = reader.peek(audioStart, 4)
         if (next.startsWithAscii("fLaC")) return FlacReader.read(reader, audioStart, tags)
+        // An MP4/M4A (ALAC or AAC) that a tagger or store prefixed with ID3: read the MP4 after the tag.
+        if (audioStart > 0 && reader.peek(audioStart + 4, 4).startsWithAscii("ftyp")) {
+            return Mp4Reader.read(BinaryReader(OffsetByteSource(reader.source, audioStart)), tags)
+        }
         if (audioStart == 0L && !Mp3Reader.startsWithFrame(next)) return null
         val hasV1 = Id3Reader.readV1(reader, tags)
         return Mp3Reader.read(reader, audioStart, hasV1)

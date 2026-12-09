@@ -17,6 +17,19 @@ interface ByteSource : Closeable {
     fun read(position: Long, buffer: ByteArray, offset: Int, length: Int): Int
 }
 
+/**
+ * The part of [source] from [start] on, seen as a file of its own. For MP4 files that a tagger prefixed with
+ * an ID3 tag: MP4 offsets count from the MP4 data, not from the file. Closing it leaves [source] open.
+ */
+class OffsetByteSource(private val source: ByteSource, private val start: Long) : ByteSource {
+    override val size: Long = (source.size - start).coerceAtLeast(0)
+
+    override fun read(position: Long, buffer: ByteArray, offset: Int, length: Int): Int =
+        if (position < 0) 0 else source.read(position + start, buffer, offset, length)
+
+    override fun close() = Unit
+}
+
 /** A file opened through the Storage Access Framework. */
 class FileChannelSource(private val channel: FileChannel) : ByteSource {
     override val size: Long = channel.size()
