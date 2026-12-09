@@ -100,6 +100,7 @@ import io.github.butchecassidy.pocketbox.ui.components.PocketIconButton
 import io.github.butchecassidy.pocketbox.ui.components.QualityBadge
 import io.github.butchecassidy.pocketbox.ui.eggs.HotelTrack
 import io.github.butchecassidy.pocketbox.ui.eggs.PrismTrack
+import io.github.butchecassidy.pocketbox.ui.eggs.SmokeTrack
 import io.github.butchecassidy.pocketbox.ui.eggs.TriangleThumb
 import io.github.butchecassidy.pocketbox.ui.eggs.ZebraTrack
 import io.github.butchecassidy.pocketbox.ui.eggs.frameIntervalMs
@@ -281,8 +282,8 @@ fun SeekBar(positionMs: Long, durationMs: Long, isPlaying: Boolean, width: Dp, e
     if (!dragging) state.value = fraction
     val powerSave by rememberPowerSave()
     val profile = prismProfileFor(powerSave, reduceMotion)
-    // Pink Floyd straightens the wave over the fade; other eggs keep the normal wave.
-    val straight = egg == Egg.PINK_FLOYD
+    // Pink Floyd and Bob Marley straighten the wave over the fade; other eggs keep the normal wave.
+    val straight = egg == Egg.PINK_FLOYD || egg == Egg.BOB_MARLEY
     val amplitude by animateFloatAsState(
         targetValue = if (isPlaying && !reduceMotion && !dragging && !straight) 1f else 0f,
         animationSpec = if (straight) tween(EggFade.FADE_MS.toInt()) else MaterialTheme.motionScheme.slowEffectsSpec(),
@@ -306,6 +307,13 @@ fun SeekBar(positionMs: Long, durationMs: Long, isPlaying: Boolean, width: Dp, e
                     Egg.HOTEL_CALIFORNIA -> HotelTrack(progress = slider.value, modifier = Modifier.fillMaxWidth())
                     Egg.ABBEY_ROAD -> ZebraTrack(progress = slider.value, modifier = Modifier.fillMaxWidth())
                     Egg.PINK_FLOYD -> PrismTrack(progress = slider.value, amplitude = amplitude, modifier = Modifier.fillMaxWidth())
+                    Egg.BOB_MARLEY -> SmokeTrack(
+                        progress = slider.value,
+                        isPlaying = isPlaying,
+                        profile = profile,
+                        amplitude = amplitude,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     else -> LinearWavyProgressIndicator(
                         progress = { slider.value },
                         amplitude = { amplitude },

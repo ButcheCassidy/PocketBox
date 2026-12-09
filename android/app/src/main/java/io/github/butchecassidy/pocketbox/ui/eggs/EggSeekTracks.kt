@@ -37,9 +37,9 @@ import io.github.butchecassidy.pocketbox.R
 import io.github.butchecassidy.pocketbox.ui.theme.LocalSpacing
 import io.github.butchecassidy.pocketbox.ui.theme.Spacing
 import kotlin.math.PI
-import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.floor
+import kotlin.math.sin
 
 /**
  * The point on the Hotel California wave at [progress] (0f..1f of [width]). The wave is
@@ -123,6 +123,12 @@ private inline fun DrawScope.clipRectPart(
 private const val CONTAINER_STROKES = 3f
 private const val WAVELENGTH_STROKES = 6f
 private const val HOLLOW_LINE_DIVISOR = 4f
+private const val HALO_STROKES = 3f
+private const val CORE_STROKES = 0.6f
+private const val WISP_RISE_STROKES = 4f
+private val EMBER_CORE = Color(0xFFFF7A1A)
+private val EMBER_HALO = Color(0xFFE53A00)
+private val SMOKE_GREY = Color(0xFF9E9E9E)
 private const val WAVE_STEP_PX = 2f
 private val HOTEL_SIZE = 24.dp
 private val THUMB_HEIGHT = 44.dp
@@ -299,6 +305,163 @@ internal fun rememberEggClock(running: Boolean, minIntervalMs: Long): MutableLon
         if (running) advanceClock(clock, Long.MAX_VALUE, minIntervalMs)
     }
     return clock
+}
+
+/** Length of one ember breath, in ms. */
+internal const val EMBER_CYCLE_MS = 6_000L
+
+/** The ember's glow at rest, between breaths. */
+internal const val EMBER_IDLE = 0.25f
+
+/** Wisps per cycle at full particle share; Low Power scales this down. */
+internal const val SMOKE_PARTICLES_FULL = 14
+
+/** Wisps drawn when the motion is reduced: one static frame. */
+internal const val SMOKE_STATIC_WISPS = 3
+
+/** How long a wisp lives, in ms. */
+private const val SMOKE_LIFETIME_MS = 3_000L
+
+/** A new wisp is released every this many ms while exhaling. */
+private const val SMOKE_PUFF_INTERVAL_MS = 400L
+
+/** The glow for a static frame with motion reduced. */
+private const val EMBER_STATIC_GLOW = 0.6f
+
+/** Exhale starts at this fraction of the cycle; most smoke is released here. */
+private const val EXHALE_START = 0.5f
+
+/** The breath: inhale rises over the first 40 %, holds to 50 %, exhale falls back to idle by the cycle end. */
+fun emberGlow(timeMs: Long): Float {
+    val phase = (timeMs % EMBER_CYCLE_MS).toFloat() / EMBER_CYCLE_MS
+    return when {
+        phase < 0.4f -> EMBER_IDLE + (1f - EMBER_IDLE) * (phase / 0.4f)
+        phase < EXHALE_START -> 1f
+        else -> 1f - (1f - EMBER_IDLE) * ((phase - EXHALE_START) / (1f - EXHALE_START))
+    }
+}
+
+/** How many wisps to draw for [profile]: a share of [SMOKE_PARTICLES_FULL] (at least 1), or [SMOKE_STATIC_WISPS] when not animating. */
+fun smokeParticleCount(profile: PrismProfile): Int =
+    if (profile.animate) maxOf(1, Math.round(SMOKE_PARTICLES_FULL * profile.particleFraction)) else SMOKE_STATIC_WISPS
+
+/**
+ * Bob Marley seek bar: the wave straightens with [amplitude] (0f..1f, animated by the caller), and the end of the
+ * played part is a lit ember that breathes. Grey wisps rise from it, drawn outside the bar so layout does not change.
+ * The wisps and ember follow [profile]: Low Power halves them and reduce motion draws one static frame.
+ */
+@Composable
+fun SmokeTrack(progress: Float, isPlaying: Boolean, profile: PrismProfile, amplitude: Float, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    val strokeWidth = WavyProgressIndicatorDefaults.linearIndicatorStroke.width
+    val height = with(density) { (strokeWidth * CONTAINER_STROKES).toDp() }
+    val waveAmplitude = (strokeWidth * CONTAINER_STROKES - strokeWidth) / 2f * amplitude
+    val wavelength = strokeWidth * WAVELENGTH_STROKES
+    val count = smokeParticleCount(profile)
+    val clock = remember { mutableLongStateOf(0L) }
+    // Time only moves while playing, and for SMOKE_LIFETIME_MS after a pause so the wisps in flight finish.
+    val stoppedAt = remember { mutableLongStateOf(Long.MAX_VALUE) }
+    val frameInterval = frameIntervalMs(profile.targetFps)
+    LaunchedEffect(isPlaying, profile.animate) {
+        if (!profile.animate) return@LaunchedEffect
+        if (isPlaying) {
+            stoppedAt.longValue = Long.MAX_VALUE
+            advanceClock(clock, Long.MAX_VALUE, frameInterval)
+        } else {
+            stoppedAt.longValue = clock.longValue
+            advanceClock(clock, clock.longValue + SMOKE_LIFETIME_MS, frameInterval)
+        }
+    }
+    val glow = if (!profile.animate) EMBER_STATIC_GLOW else if (isPlaying) emberGlow(clock.longValue) else EMBER_IDLE
+    Box(Modifier.height(height).graphicsLayer { clip = false }) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val cy = size.height / 2f
+            val playedX = progress.coerceIn(0f, 1f) * w
+            val wave = wavePath(w, cy, waveAmplitude, wavelength)
+            clipRectPart(0f, playedX, size.height) {
+                drawPath(wave, colors.primary, style = Stroke(strokeWidth, cap = StrokeCap.Round))
+            }
+            clipRectPart(playedX, w, size.height) {
+                drawPath(wave, colors.secondaryContainer, style = Stroke(strokeWidth, cap = StrokeCap.Round))
+            }
+            drawWisps(
+                originX = playedX,
+                originY = cy - strokeWidth,
+                strokeWidth = strokeWidth,
+                count = count,
+                now = clock.longValue,
+                lastPuffMs = stoppedAt.longValue,
+                animate = profile.animate,
+            )
+            drawEmber(playedX, cy, strokeWidth, glow)
+        }
+    }
+}
+
+/** The lit end of the cigarette: a warm core with a soft halo at most 3 track strokes wide. */
+private fun DrawScope.drawEmber(x: Float, y: Float, strokeWidth: Float, glow: Float) {
+    val halo = strokeWidth * HALO_STROKES
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(EMBER_CORE.copy(alpha = 0.6f), EMBER_HALO.copy(alpha = 0f)),
+            center = Offset(x, y),
+            radius = halo,
+        ),
+        radius = halo,
+        center = Offset(x, y),
+        alpha = glow,
+    )
+    drawCircle(EMBER_CORE, radius = strokeWidth * CORE_STROKES, center = Offset(x, y), alpha = glow)
+}
+
+/**
+ * Draws the wisps. Animated: a puff is released every [SMOKE_PUFF_INTERVAL_MS] while exhaling, up to [lastPuffMs].
+ * Static: [SMOKE_STATIC_WISPS] wisps at fixed ages.
+ */
+private fun DrawScope.drawWisps(
+    originX: Float,
+    originY: Float,
+    strokeWidth: Float,
+    count: Int,
+    now: Long,
+    lastPuffMs: Long,
+    animate: Boolean,
+) {
+    if (!animate) {
+        for (i in 0 until count) {
+            val age = (i + 1) * SMOKE_LIFETIME_MS / (SMOKE_STATIC_WISPS + 1)
+            drawWisp(originX, originY, strokeWidth, age / SMOKE_LIFETIME_MS.toFloat(), i)
+        }
+        return
+    }
+    var drawn = 0
+    var puff = minOf(now, lastPuffMs) / SMOKE_PUFF_INTERVAL_MS
+    while (puff >= 0 && drawn < count) {
+        val born = puff * SMOKE_PUFF_INTERVAL_MS
+        val age = now - born
+        if (age >= SMOKE_LIFETIME_MS) break
+        val cyclePhase = (born % EMBER_CYCLE_MS).toFloat() / EMBER_CYCLE_MS
+        if (cyclePhase >= EXHALE_START) {
+            drawWisp(originX, originY, strokeWidth, age / SMOKE_LIFETIME_MS.toFloat(), puff.toInt())
+            drawn++
+        }
+        puff--
+    }
+}
+
+/** One wisp at life fraction [t] (0f..1f): it rises out of the bar, sways, grows and fades. */
+private fun DrawScope.drawWisp(originX: Float, originY: Float, strokeWidth: Float, t: Float, seed: Int) {
+    val rise = t * strokeWidth * WISP_RISE_STROKES
+    val sway = kotlin.math.sin(2.0 * Math.PI * (t * 1.5 + seed * 0.37)).toFloat() * strokeWidth * t * 2f
+    val radius = strokeWidth * (0.6f + 1.4f * t)
+    drawCircle(
+        color = SMOKE_GREY,
+        radius = radius,
+        center = Offset(originX + sway, originY - rise),
+        alpha = 0.35f * (1f - t),
+    )
 }
 
 /** One turn of the Pink Floyd triangle, in ms. */
