@@ -346,8 +346,8 @@ fun smokeParticleCount(profile: PrismProfile): Int =
     if (profile.animate) maxOf(1, Math.round(SMOKE_PARTICLES_FULL * profile.particleFraction)) else SMOKE_STATIC_WISPS
 
 /**
- * Bob Marley seek bar: the wave straightens with [amplitude] (0f..1f, animated by the caller), and the end of the
- * played part is a lit ember that breathes. Grey wisps rise from it, drawn outside the bar so layout does not change.
+ * Bob Marley seek bar: the wave straightens with [amplitude] (0f..1f, animated by the caller), and the far end of the
+ * bar is a lit ember that breathes. Grey wisps rise from it, drawn outside the bar so layout does not change.
  * The wisps and ember follow [profile]: Low Power halves them and reduce motion draws one static frame.
  */
 @Composable
@@ -373,7 +373,6 @@ fun SmokeTrack(progress: Float, isPlaying: Boolean, profile: PrismProfile, ampli
             advanceClock(clock, clock.longValue + SMOKE_LIFETIME_MS, frameInterval)
         }
     }
-    val glow = if (!profile.animate) EMBER_STATIC_GLOW else if (isPlaying) emberGlow(clock.longValue) else EMBER_IDLE
     Box(Modifier.height(height).graphicsLayer { clip = false }) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
@@ -386,8 +385,11 @@ fun SmokeTrack(progress: Float, isPlaying: Boolean, profile: PrismProfile, ampli
             clipRectPart(playedX, w, size.height) {
                 drawPath(wave, colors.secondaryContainer, style = Stroke(strokeWidth, cap = StrokeCap.Round))
             }
+            // The clock is read only while drawing, so each frame redraws without recomposing.
+            val glow = if (!profile.animate) EMBER_STATIC_GLOW else if (isPlaying) emberGlow(clock.longValue) else EMBER_IDLE
+            // The ember is the far end of the bar (the dot keeps the playback position), so the thumb never hides it.
             drawWisps(
-                originX = playedX,
+                originX = w,
                 originY = cy - strokeWidth,
                 strokeWidth = strokeWidth,
                 count = count,
@@ -395,7 +397,7 @@ fun SmokeTrack(progress: Float, isPlaying: Boolean, profile: PrismProfile, ampli
                 lastPuffMs = stoppedAt.longValue,
                 animate = profile.animate,
             )
-            drawEmber(playedX, cy, strokeWidth, glow)
+            drawEmber(w, cy, strokeWidth, glow)
         }
     }
 }
