@@ -38,7 +38,7 @@ half4 main(float2 fragCoord) {
     float weight = 0.0;
     for (int i = 0; i < 6; i++) {
         float fi = float(i);
-        float on = step(fi / 6.0, particleFraction);
+        float on = 1.0 - step(particleFraction, fi / 6.0); // layer i is on when i/6 < fraction
         float speed = 0.04 + 0.015 * fi;
         // Each curtain drifts across the screen and bends with height, like a river.
         float x = uv.x * 0.8 - time * speed + fi * 0.17 + 0.12 * sin(uv.y * 5.0 + time * 0.3 + fi);

@@ -3,6 +3,8 @@ package io.github.butchecassidy.pocketbox.ui.nowplaying
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,23 +37,30 @@ fun SweptLyricLine(
     val reduceMotion = LocalReduceMotion.current
     if (line.words.isEmpty()) {
         val sweep = sweepFraction(line.timeMs, lineEndMs, positionMs)
-        Text(
-            line.text.ifEmpty { "♪" },
-            style = style.sweptBy(sweep, activeColor, restColor),
-            textAlign = TextAlign.Center,
-            modifier = modifier.offset(y = sweepOffset(sweep, reduceMotion)),
-        )
+        // The text wraps its own width, so the sweep edge follows the glyphs rather than the row.
+        Box(modifier, contentAlignment = Alignment.Center) {
+            Text(
+                line.text.ifEmpty { "♪" },
+                style = style.sweptBy(sweep, activeColor, restColor),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.offset(y = sweepOffset(sweep, reduceMotion)),
+            )
+        }
         return
     }
     FlowRow(modifier, horizontalArrangement = Arrangement.Center) {
+        // A word is sung until the next word starts, or until the line ends for the last word.
+        val sweeps = line.words.mapIndexed { i, word ->
+            sweepFraction(word.timeMs, line.words.getOrNull(i + 1)?.timeMs ?: lineEndMs, positionMs)
+        }
         line.words.forEachIndexed { i, word ->
-            // A word is sung until the next word starts, or until the line ends for the last word.
-            val endMs = line.words.getOrNull(i + 1)?.timeMs ?: lineEndMs
-            val sweep = sweepFraction(word.timeMs, endMs, positionMs)
+            val sweep = sweeps[i]
+            // Neighbours lift a little with the sung word, so the line moves as one wave.
+            val ripple = RIPPLE * (liftFraction(sweeps.getOrElse(i - 1) { 0f }) + liftFraction(sweeps.getOrElse(i + 1) { 0f }))
             Text(
                 word.text,
                 style = style.sweptBy(sweep, activeColor, restColor),
-                modifier = Modifier.offset(y = sweepOffset(sweep, reduceMotion)),
+                modifier = Modifier.offset(y = sweepOffset(sweep, reduceMotion, ripple)),
             )
         }
     }
@@ -70,8 +79,12 @@ private fun TextStyle.sweptBy(sweep: Float, activeColor: Color, restColor: Color
 }
 
 /** Vertical offset of a sung item: rises with the lift bell, then settles below rest once it has been passed. */
-private fun sweepOffset(sweep: Float, reduceMotion: Boolean): Dp {
+private fun sweepOffset(sweep: Float, reduceMotion: Boolean, ripple: Float = 0f): Dp {
     if (reduceMotion) return 0.dp
     val settle = if (sweep >= 1f) SETTLE_DP else 0f
-    return (-LIFT_DP * liftFraction(sweep) + settle).dp
+    val lift = (liftFraction(sweep) + ripple).coerceAtMost(1f)
+    return (-LIFT_DP * lift + settle).dp
 }
+
+/** Share of a neighbouring word's lift that a word follows. */
+private const val RIPPLE = 0.25f
