@@ -1,6 +1,8 @@
 // Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Strict 1.0.0. See LICENSE.
 package io.github.butchecassidy.pocketbox.domain.model
 
+import io.github.butchecassidy.pocketbox.domain.audio.SpatializerEngine
+
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /** Where the theme's seed colour comes from. */
@@ -105,6 +107,10 @@ data class UserSettings(
     val eqBandsDb: List<Float> = List(EQ_BANDS) { 0f },
     val eqPresetName: String = "Flat",
     val bassBoost: Float = 0f,
+    /** The Spatializer (float output path only; see AudioSettings). Takes effect from the next track. */
+    val spatializerEnabled: Boolean = false,
+    /** The Spatializer strength, 0..1. */
+    val spatializerStrength: Float = SpatializerEngine.STANDARD_STRENGTH,
     // Privacy
     val historyPaused: Boolean = false,
     // First run
@@ -122,6 +128,13 @@ data class UserSettings(
         const val MAX_CROSSFADE_SECONDS = 12
     }
 }
+
+/**
+ * A saved Spatializer strength made safe to use: missing or non-finite values give the Standard
+ * strength, and anything else is clamped to 0..1.
+ */
+fun sanitizeSpatializerStrength(raw: Float?): Float =
+    if (raw == null || !raw.isFinite()) SpatializerEngine.STANDARD_STRENGTH else raw.coerceIn(0f, 1f)
 
 /** A list's saved scroll position, so the app reopens exactly where the user left it. */
 data class ScrollPosition(val index: Int, val offset: Int)

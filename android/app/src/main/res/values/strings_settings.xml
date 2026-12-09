@@ -118,6 +118,11 @@
     <string name="equalizer_body">10 bands, bass boost, presets</string>
     <string name="bit_perfect">Bit-perfect USB output</string>
     <string name="bit_perfect_body">For USB DACs on Android 14+. Pocket Box asks Android to send each song to the DAC untouched, at its own sample rate and bit depth. Speed, ReplayGain, the equalizer, up-sampling and skipping silence in audiobooks are turned off while it\'s on. If your DAC or Android can\'t do it for a song, playback continues normally and Audio quality says so.</string>
+    <string name="spatializer">Spatializer</string>
+    <string name="spatializer_body">Wider, roomier stereo for headphones. Takes effect from the next track.</string>
+    <string name="spatializer_unavailable">Not available with bit-perfect output or audiobook silence skipping.</string>
+    <string name="spatializer_strength">Strength: %1$d%%</string>
+    <string name="spatializer_strength_standard">Strength: %1$d%% (Standard)</string>
     <string name="current_output">Current output</string>
     <string name="output_rate">Up-sampling</string>
     <string name="upsampling_switch">Up-sample before Android</string>

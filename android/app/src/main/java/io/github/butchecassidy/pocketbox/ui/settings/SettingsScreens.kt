@@ -54,12 +54,14 @@ import io.github.butchecassidy.pocketbox.SupportConfig
 import io.github.butchecassidy.pocketbox.data.scan.DocumentEntry
 import io.github.butchecassidy.pocketbox.data.scan.ScanState
 import io.github.butchecassidy.pocketbox.domain.audio.EqPresets
+import io.github.butchecassidy.pocketbox.domain.audio.SpatializerEngine
 import io.github.butchecassidy.pocketbox.domain.model.LibraryRoot
 import io.github.butchecassidy.pocketbox.domain.model.LibraryTab
 import io.github.butchecassidy.pocketbox.domain.model.NowPlayingStyle
 import io.github.butchecassidy.pocketbox.domain.model.UpsampleRate
 import io.github.butchecassidy.pocketbox.domain.model.ReplayGainMode
 import io.github.butchecassidy.pocketbox.domain.model.UserSettings
+import io.github.butchecassidy.pocketbox.domain.model.sanitizeSpatializerStrength
 import io.github.butchecassidy.pocketbox.ui.Format
 import io.github.butchecassidy.pocketbox.ui.LocalAppContainer
 import io.github.butchecassidy.pocketbox.ui.LocalChromePadding
@@ -74,6 +76,7 @@ import io.github.butchecassidy.pocketbox.ui.navigation.SettingsSection
 import io.github.butchecassidy.pocketbox.ui.support.openDonationPage
 import io.github.butchecassidy.pocketbox.ui.theme.LocalSpacing
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import java.util.Locale
 
 /** Settings state and a single way to change it, shared by every settings screen. */
@@ -385,6 +388,30 @@ private fun AudioSettings() {
     val output by container.outputMonitor.info.collectAsStateWithLifecycle()
     LinkRow(stringResource(R.string.equalizer), stringResource(R.string.equalizer_body), R.drawable.ic_equalizer) { navigator.go(Routes.EQUALIZER) }
     SwitchRow(stringResource(R.string.bit_perfect), settings.bitPerfect, { on -> update { it.copy(bitPerfect = on) } }, body = stringResource(R.string.bit_perfect_body))
+    // The Spatializer runs only on the float path, which bit-perfect and audiobook silence skipping leave.
+    val spatializerAvailable = !settings.bitPerfect && !settings.skipSilenceInBooks
+    SwitchRow(
+        stringResource(R.string.spatializer),
+        settings.spatializerEnabled && spatializerAvailable,
+        { on -> update { it.copy(spatializerEnabled = on) } },
+        body = stringResource(if (spatializerAvailable) R.string.spatializer_body else R.string.spatializer_unavailable),
+        enabled = spatializerAvailable,
+    )
+    SliderRow(
+        title = { value ->
+            val percent = (value * 100).roundToInt()
+            if (percent == (SpatializerEngine.STANDARD_STRENGTH * 100).roundToInt()) {
+                stringResource(R.string.spatializer_strength_standard, percent)
+            } else {
+                stringResource(R.string.spatializer_strength, percent)
+            }
+        },
+        value = settings.spatializerStrength,
+        range = 0f..1f,
+        steps = 9,
+        onChange = { value -> update { it.copy(spatializerStrength = sanitizeSpatializerStrength(value)) } },
+        enabled = settings.spatializerEnabled && spatializerAvailable,
+    )
     ListItem(
         overlineContent = { Text(stringResource(R.string.current_output)) },
         headlineContent = { Text(output.deviceName) },

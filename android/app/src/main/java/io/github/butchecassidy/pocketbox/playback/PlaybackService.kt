@@ -204,6 +204,11 @@ class PlaybackService : MediaLibraryService() {
             crossfader.stop()
             reopenAudioOutput()
         }
+        // The Spatializer runs only on the float path; off there, and it applies from the next track.
+        val spatializerOn = new.spatializerEnabled && newSetup.floatProcessing
+        spatializer.setEnabled(spatializerOn)
+        spatializer.setStrength(new.spatializerStrength)
+        crossfader.setSpatializer(spatializerOn, new.spatializerStrength)
         exo.setHandleAudioBecomingNoisy(new.pauseOnDisconnect)
         exo.playbackParameters = if (new.bitPerfect) {
             PlaybackParameters.DEFAULT

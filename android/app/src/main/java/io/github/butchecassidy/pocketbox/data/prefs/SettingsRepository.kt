@@ -30,6 +30,7 @@ import io.github.butchecassidy.pocketbox.domain.model.TabOrder
 import io.github.butchecassidy.pocketbox.domain.model.ThemeMode
 import io.github.butchecassidy.pocketbox.domain.model.UpsampleRate
 import io.github.butchecassidy.pocketbox.domain.model.UserSettings
+import io.github.butchecassidy.pocketbox.domain.model.sanitizeSpatializerStrength
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -167,6 +168,8 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             eqBandsDb = parseBands(p[Keys.eqBands]) ?: d.eqBandsDb,
             eqPresetName = p[Keys.eqPresetName] ?: d.eqPresetName,
             bassBoost = (p[Keys.bassBoost] ?: d.bassBoost).coerceIn(0f, 1f),
+            spatializerEnabled = p[Keys.spatializerEnabled] ?: d.spatializerEnabled,
+            spatializerStrength = sanitizeSpatializerStrength(p[Keys.spatializerStrength]),
             historyPaused = p[Keys.historyPaused] ?: d.historyPaused,
             onboardingDone = p[Keys.onboardingDone] ?: d.onboardingDone,
         )
@@ -209,6 +212,8 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         p[Keys.eqBands] = s.eqBandsDb.joinToString(",")
         p[Keys.eqPresetName] = s.eqPresetName
         p[Keys.bassBoost] = s.bassBoost
+        p[Keys.spatializerEnabled] = s.spatializerEnabled
+        p[Keys.spatializerStrength] = sanitizeSpatializerStrength(s.spatializerStrength)
         p[Keys.historyPaused] = s.historyPaused
         p[Keys.onboardingDone] = s.onboardingDone
     }
@@ -234,6 +239,8 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val artShape = stringPreferencesKey("art_shape")
         val nowPlayingStyle = stringPreferencesKey("now_playing_style")
         val lyricAnimation = stringPreferencesKey("lyric_animation")
+        val spatializerEnabled = booleanPreferencesKey("spatializer_enabled")
+        val spatializerStrength = floatPreferencesKey("spatializer_strength")
         val gridColumns = intPreferencesKey("grid_columns")
         val albumsAsGrid = booleanPreferencesKey("albums_as_grid")
         val tabOrder = stringPreferencesKey("tab_order")

@@ -27,8 +27,8 @@ class Crossfader(
     private val scope: CoroutineScope,
     private val audioSetup: () -> AudioSetup,
 ) : Player.Listener {
-    /** The helper player's Spatializer. Task 18 drives it from settings; it is its own instance, never shared with the main player. */
-    val spatializer = SpatializerAudioProcessor()
+    /** The helper player's Spatializer: its own instance, never shared with the main player. */
+    private val spatializer = SpatializerAudioProcessor()
 
     private var message: PlayerMessage? = null
     private var helper: ExoPlayer? = null
@@ -68,6 +68,12 @@ class Crossfader(
             .setPosition(exo.currentMediaItemIndex, durationMs - fadeMs)
             .setDeleteAfterDelivery(true)
             .send()
+    }
+
+    /** Applies the Spatializer settings to the helper player's processor. Takes effect from the next track. */
+    fun setSpatializer(enabled: Boolean, strength: Float) {
+        spatializer.setEnabled(enabled)
+        spatializer.setStrength(strength)
     }
 
     private fun start(fadeMs: Long) {
