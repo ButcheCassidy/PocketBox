@@ -97,9 +97,15 @@ fun PocketBoxTheme(config: ThemeConfig, content: @Composable () -> Unit) {
 @Composable
 fun rememberColorScheme(config: ThemeConfig, dark: Boolean): ColorScheme {
     val context = LocalContext.current
-    return remember(config.source, config.customSeed, config.artSeed, dark, config.amoled, config.blackFade) {
-        colorSchemeFor(context, config.source, config.customSeed, config.artSeed, dark, config.amoled, config.blackFade)
+    val base = remember(config.source, config.customSeed, config.artSeed, dark, config.amoled) {
+        colorSchemeFor(context, config.source, config.customSeed, config.artSeed, dark, config.amoled)
     }
+    if (config.blackFade <= 0f) return base
+    // The Pink Floyd look: the same colours as a dark AMOLED theme. Built once; each fade frame only blends.
+    val black = remember(config.source, config.customSeed, config.artSeed) {
+        colorSchemeFor(context, config.source, config.customSeed, config.artSeed, dark = true, amoled = true)
+    }
+    return remember(base, black, config.blackFade) { base.blendTowards(black, config.blackFade) }
 }
 
 /**
@@ -124,26 +130,54 @@ fun colorSchemeFor(
         ThemeSeed.Neutral -> if (dark) SchemeFactory.neutralDark(amoled) else SchemeFactory.neutralLight()
         is ThemeSeed.Seed -> if (dark) SchemeFactory.dark(seed.argb, amoled) else SchemeFactory.light(seed.argb)
     }
-    return scheme.fadedToBlack(blackFade)
+    if (blackFade <= 0f) return scheme
+    return scheme.blendTowards(colorSchemeFor(context, source, customSeed, artSeed, dark = true, amoled = true), blackFade)
 }
 
 /**
- * Lerps the background and surface roles towards [Color.Black] by [fade]: 0f keeps the scheme, 1f is pure
- * black. onSurface, primary and the other text and accent roles are left alone so text stays readable.
+ * Blends every colour role towards [target] by [fade] (0f keeps this scheme, 1f is [target]). The Pink Floyd
+ * fade blends to the dark AMOLED scheme, so text roles turn light as surfaces turn black, in light mode too.
  */
-internal fun ColorScheme.fadedToBlack(fade: Float): ColorScheme {
+internal fun ColorScheme.blendTowards(target: ColorScheme, fade: Float): ColorScheme {
     if (fade <= 0f) return this
     val t = fade.coerceAtMost(1f)
     return copy(
-        background = lerp(background, Color.Black, t),
-        surface = lerp(surface, Color.Black, t),
-        surfaceDim = lerp(surfaceDim, Color.Black, t),
-        surfaceBright = lerp(surfaceBright, Color.Black, t),
-        surfaceContainerLowest = lerp(surfaceContainerLowest, Color.Black, t),
-        surfaceContainerLow = lerp(surfaceContainerLow, Color.Black, t),
-        surfaceContainer = lerp(surfaceContainer, Color.Black, t),
-        surfaceContainerHigh = lerp(surfaceContainerHigh, Color.Black, t),
-        surfaceContainerHighest = lerp(surfaceContainerHighest, Color.Black, t),
+        primary = lerp(primary, target.primary, t),
+        onPrimary = lerp(onPrimary, target.onPrimary, t),
+        primaryContainer = lerp(primaryContainer, target.primaryContainer, t),
+        onPrimaryContainer = lerp(onPrimaryContainer, target.onPrimaryContainer, t),
+        inversePrimary = lerp(inversePrimary, target.inversePrimary, t),
+        secondary = lerp(secondary, target.secondary, t),
+        onSecondary = lerp(onSecondary, target.onSecondary, t),
+        secondaryContainer = lerp(secondaryContainer, target.secondaryContainer, t),
+        onSecondaryContainer = lerp(onSecondaryContainer, target.onSecondaryContainer, t),
+        tertiary = lerp(tertiary, target.tertiary, t),
+        onTertiary = lerp(onTertiary, target.onTertiary, t),
+        tertiaryContainer = lerp(tertiaryContainer, target.tertiaryContainer, t),
+        onTertiaryContainer = lerp(onTertiaryContainer, target.onTertiaryContainer, t),
+        background = lerp(background, target.background, t),
+        onBackground = lerp(onBackground, target.onBackground, t),
+        surface = lerp(surface, target.surface, t),
+        onSurface = lerp(onSurface, target.onSurface, t),
+        surfaceVariant = lerp(surfaceVariant, target.surfaceVariant, t),
+        onSurfaceVariant = lerp(onSurfaceVariant, target.onSurfaceVariant, t),
+        surfaceTint = lerp(surfaceTint, target.surfaceTint, t),
+        inverseSurface = lerp(inverseSurface, target.inverseSurface, t),
+        inverseOnSurface = lerp(inverseOnSurface, target.inverseOnSurface, t),
+        error = lerp(error, target.error, t),
+        onError = lerp(onError, target.onError, t),
+        errorContainer = lerp(errorContainer, target.errorContainer, t),
+        onErrorContainer = lerp(onErrorContainer, target.onErrorContainer, t),
+        outline = lerp(outline, target.outline, t),
+        outlineVariant = lerp(outlineVariant, target.outlineVariant, t),
+        scrim = lerp(scrim, target.scrim, t),
+        surfaceBright = lerp(surfaceBright, target.surfaceBright, t),
+        surfaceDim = lerp(surfaceDim, target.surfaceDim, t),
+        surfaceContainer = lerp(surfaceContainer, target.surfaceContainer, t),
+        surfaceContainerHigh = lerp(surfaceContainerHigh, target.surfaceContainerHigh, t),
+        surfaceContainerHighest = lerp(surfaceContainerHighest, target.surfaceContainerHighest, t),
+        surfaceContainerLow = lerp(surfaceContainerLow, target.surfaceContainerLow, t),
+        surfaceContainerLowest = lerp(surfaceContainerLowest, target.surfaceContainerLowest, t),
     )
 }
 
