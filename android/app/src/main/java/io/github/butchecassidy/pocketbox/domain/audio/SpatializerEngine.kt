@@ -162,14 +162,17 @@ class SpatializerEngine(private val sampleRateHz: Int) {
         setPeaking(sideS[2], fs, min(450.0, cap), 0.7, 1.5 * s)
     }
 
-    private companion object {
-        const val TONE_FILTERS = 4
-        const val SIDE_FILTERS = 3
-        const val MIN_SAMPLE_RATE_HZ = 8_000
-        const val MAX_SAMPLE_RATE_HZ = 384_000
-        const val RAMP_SECONDS = 0.05
-        const val COEFFICIENT_INTERVAL_MASK = 31
-        const val NYQUIST_FRACTION = 0.45
+    companion object {
+        /** The default strength. */
+        const val STANDARD_STRENGTH = 0.4f
+
+        private const val TONE_FILTERS = 4
+        private const val SIDE_FILTERS = 3
+        private const val MIN_SAMPLE_RATE_HZ = 8_000
+        private const val MAX_SAMPLE_RATE_HZ = 384_000
+        private const val RAMP_SECONDS = 0.05
+        private const val COEFFICIENT_INTERVAL_MASK = 31
+        private const val NYQUIST_FRACTION = 0.45
     }
 }
 
