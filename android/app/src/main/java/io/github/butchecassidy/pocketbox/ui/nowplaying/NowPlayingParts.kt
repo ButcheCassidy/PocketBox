@@ -97,6 +97,8 @@ import io.github.butchecassidy.pocketbox.ui.components.ArtImage
 import io.github.butchecassidy.pocketbox.ui.components.PocketIconButton
 import io.github.butchecassidy.pocketbox.ui.components.QualityBadge
 import io.github.butchecassidy.pocketbox.ui.eggs.HotelTrack
+import io.github.butchecassidy.pocketbox.ui.eggs.WalkerThumb
+import io.github.butchecassidy.pocketbox.ui.eggs.ZebraTrack
 import io.github.butchecassidy.pocketbox.ui.rememberHaptic
 import io.github.butchecassidy.pocketbox.ui.theme.LocalReduceMotion
 import io.github.butchecassidy.pocketbox.ui.theme.LocalLyricAnimation
@@ -284,6 +286,7 @@ fun SeekBar(positionMs: Long, durationMs: Long, isPlaying: Boolean, width: Dp, e
             track = { slider ->
                 when (egg) {
                     Egg.HOTEL_CALIFORNIA -> HotelTrack(progress = slider.value, modifier = Modifier.fillMaxWidth())
+                    Egg.ABBEY_ROAD -> ZebraTrack(progress = slider.value, modifier = Modifier.fillMaxWidth())
                     else -> LinearWavyProgressIndicator(
                         progress = { slider.value },
                         amplitude = { amplitude },
@@ -293,7 +296,11 @@ fun SeekBar(positionMs: Long, durationMs: Long, isPlaying: Boolean, width: Dp, e
             },
             // The hotel egg draws its own dot on the wave, so it has no separate thumb.
             thumb = {
-                if (egg != Egg.HOTEL_CALIFORNIA) SliderDefaults.Thumb(interactionSource = remember { MutableInteractionSource() })
+                when (egg) {
+                    Egg.HOTEL_CALIFORNIA -> Unit
+                    Egg.ABBEY_ROAD -> WalkerThumb()
+                    else -> SliderDefaults.Thumb(interactionSource = remember { MutableInteractionSource() })
+                }
             },
         )
         Row(Modifier.fillMaxWidth()) {

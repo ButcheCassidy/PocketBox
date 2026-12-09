@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -25,7 +26,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import io.github.butchecassidy.pocketbox.R
+import io.github.butchecassidy.pocketbox.ui.theme.LocalSpacing
+import io.github.butchecassidy.pocketbox.ui.theme.Spacing
 import kotlin.math.PI
+import kotlin.math.floor
 import kotlin.math.sin
 
 /**
@@ -112,3 +116,58 @@ private const val WAVELENGTH_STROKES = 6f
 private const val HOLLOW_LINE_DIVISOR = 4f
 private const val WAVE_STEP_PX = 2f
 private val HOTEL_SIZE = 24.dp
+private val THUMB_HEIGHT = 44.dp
+private val THUMB_ICON_SIZE = 24.dp
+
+/** Zebra stripes that fit in the played part: floor(played / pitch), or 0 for an empty or invalid span. */
+fun zebraStripeCount(playedWidthPx: Float, pitchPx: Float): Int {
+    if (playedWidthPx <= 0f || pitchPx <= 0f) return 0
+    return floor(playedWidthPx / pitchPx).toInt()
+}
+
+/**
+ * Abbey Road seek bar: the played part is filled with zebra-crossing stripes, the rest is the normal track
+ * colour. Stripe pitch is the spacing token [Spacing.half]. The walker is the thumb (see [WalkerThumb]).
+ */
+@Composable
+fun ZebraTrack(progress: Float, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    val pitch = with(density) { LocalSpacing.current.half.toPx() }
+    val strokeWidth = WavyProgressIndicatorDefaults.linearIndicatorStroke.width
+    val height = with(density) { (strokeWidth * CONTAINER_STROKES).toDp() }
+    Box(modifier.height(height)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val cy = size.height / 2f
+            val playedX = progress.coerceIn(0f, 1f) * w
+            val count = zebraStripeCount(playedX, pitch)
+            for (i in 0 until count) {
+                drawRect(
+                    color = colors.primary,
+                    topLeft = Offset(i * pitch, 0f),
+                    size = Size(pitch / 2f, size.height),
+                )
+            }
+            drawLine(
+                color = colors.secondaryContainer,
+                start = Offset(playedX, cy),
+                end = Offset(w, cy),
+                strokeWidth = strokeWidth,
+                cap = StrokeCap.Round,
+            )
+        }
+    }
+}
+
+/** The walking figure as the Abbey Road thumb, in the Material slider handle's 44 dp height. */
+@Composable
+fun WalkerThumb(modifier: Modifier = Modifier) {
+    Box(modifier.size(THUMB_HEIGHT), contentAlignment = Alignment.Center) {
+        Image(
+            painter = painterResource(R.drawable.ic_egg_walker),
+            contentDescription = null,
+            modifier = Modifier.size(THUMB_ICON_SIZE),
+        )
+    }
+}
