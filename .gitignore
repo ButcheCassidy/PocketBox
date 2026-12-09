@@ -27,3 +27,6 @@ keystore.properties
 
 # The owner's private build brief (not part of the app)
 PocketBox_Prompt.md
+
+# Private specs, plans and audits (name the easter egg triggers)
+docs/superpowers/
