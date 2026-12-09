@@ -12,6 +12,9 @@ enum class ArtShape { ROUNDED_SQUARE, CIRCLE, COOKIE, CLOVER, SUNNY, ARCH, SLANT
 /** The background behind Now Playing. */
 enum class NowPlayingStyle { BLURRED_ART, GRADIENT, PLAIN }
 
+/** Whether lyrics fill and lift as they are sung (SWEEP) or show plain text (OFF). Applies to every lyrics view. */
+enum class LyricAnimation { SWEEP, OFF }
+
 enum class LibraryTab(val label: String) {
     ALBUMS("Albums"),
     SINGLES("Singles & EPs"),
@@ -67,6 +70,7 @@ data class UserSettings(
     val customSeedColor: Int = DEFAULT_SEED_COLOR,
     val artShape: ArtShape = ArtShape.ROUNDED_SQUARE,
     val nowPlayingStyle: NowPlayingStyle = NowPlayingStyle.BLURRED_ART,
+    val lyricAnimation: LyricAnimation = LyricAnimation.SWEEP,
     val gridColumns: Int = 0,
     val albumsAsGrid: Boolean = true,
     val tabOrder: List<LibraryTab> = LibraryTab.defaultOrder,

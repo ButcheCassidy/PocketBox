@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.butchecassidy.pocketbox.domain.model.LyricAnimation
 
 /** Spacing on an 8 dp grid with a 4 dp half-step. Screens use only these, never raw numbers. */
 @Immutable
@@ -45,3 +46,6 @@ val LocalReduceMotion = staticCompositionLocalOf { false }
 
 /** Whether the user turned haptics on in Settings. */
 val LocalHapticsEnabled = staticCompositionLocalOf { true }
+
+/** Whether lyrics animate as they are sung. Read by every LyricsView, so the setting applies app-wide. */
+val LocalLyricAnimation = staticCompositionLocalOf { LyricAnimation.SWEEP }

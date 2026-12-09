@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import io.github.butchecassidy.pocketbox.R
 import io.github.butchecassidy.pocketbox.domain.model.ArtShape
 import io.github.butchecassidy.pocketbox.domain.model.ColorSource
+import io.github.butchecassidy.pocketbox.domain.model.LyricAnimation
 import io.github.butchecassidy.pocketbox.domain.model.ThemeMode
 import io.github.butchecassidy.pocketbox.domain.model.UserSettings
 import io.github.butchecassidy.pocketbox.ui.components.SectionHeader
@@ -150,6 +151,12 @@ fun AppearanceControls(settings: UserSettings, update: ((UserSettings) -> UserSe
         settings.amoledBlack,
         { on -> update { it.copy(amoledBlack = on) } },
         body = stringResource(R.string.amoled_black_body),
+    )
+    SwitchRow(
+        stringResource(R.string.lyric_animation),
+        settings.lyricAnimation == LyricAnimation.SWEEP,
+        { on -> update { it.copy(lyricAnimation = if (on) LyricAnimation.SWEEP else LyricAnimation.OFF) } },
+        body = stringResource(R.string.lyric_animation_body),
     )
     ChoiceRow(
         stringResource(R.string.color_source),

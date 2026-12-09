@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.palette.graphics.Palette
 import io.github.butchecassidy.pocketbox.domain.model.ArtShape
 import io.github.butchecassidy.pocketbox.domain.model.ColorSource
+import io.github.butchecassidy.pocketbox.domain.model.LyricAnimation
 import io.github.butchecassidy.pocketbox.domain.model.ThemeMode
 import io.github.butchecassidy.pocketbox.domain.model.UserSettings
 import io.github.butchecassidy.pocketbox.ui.theme.color.SchemeFactory
@@ -41,6 +42,7 @@ data class ThemeConfig(
     val artSeed: Int?,
     val artShape: ArtShape,
     val haptics: Boolean,
+    val lyricAnimation: LyricAnimation,
 ) {
     companion object {
         fun from(settings: UserSettings, artSeed: Int?) = ThemeConfig(
@@ -51,6 +53,7 @@ data class ThemeConfig(
             artSeed = artSeed,
             artShape = settings.artShape,
             haptics = settings.hapticsEnabled,
+            lyricAnimation = settings.lyricAnimation,
         )
     }
 }
@@ -75,6 +78,7 @@ fun PocketBoxTheme(config: ThemeConfig, content: @Composable () -> Unit) {
         LocalReduceMotion provides reduceMotion,
         LocalArtShape provides artShape,
         LocalHapticsEnabled provides config.haptics,
+        LocalLyricAnimation provides config.lyricAnimation,
     ) {
         MaterialExpressiveTheme(
             colorScheme = colors,

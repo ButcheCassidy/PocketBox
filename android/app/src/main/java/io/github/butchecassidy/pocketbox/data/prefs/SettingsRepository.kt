@@ -21,6 +21,7 @@ import io.github.butchecassidy.pocketbox.domain.model.ColorSource
 import io.github.butchecassidy.pocketbox.domain.model.DonationState
 import io.github.butchecassidy.pocketbox.domain.model.DonationStatus
 import io.github.butchecassidy.pocketbox.domain.model.LibraryTab
+import io.github.butchecassidy.pocketbox.domain.model.LyricAnimation
 import io.github.butchecassidy.pocketbox.domain.model.NowPlayingStyle
 import io.github.butchecassidy.pocketbox.domain.model.ReplayGainMode
 import io.github.butchecassidy.pocketbox.domain.model.ScrollPosition
@@ -36,6 +37,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
+
+/** The stored lyric animation choice; unknown or missing values fall back to the sweep. */
+internal fun parseLyricAnimation(raw: String?): LyricAnimation =
+    enumValues<LyricAnimation>().firstOrNull { it.name == raw } ?: LyricAnimation.SWEEP
 
 /**
  * All user settings and small app state, stored with Jetpack DataStore (off the main thread, atomic).
@@ -131,6 +136,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             customSeedColor = p[Keys.customSeedColor] ?: d.customSeedColor,
             artShape = enumOrNull<ArtShape>(p[Keys.artShape]) ?: d.artShape,
             nowPlayingStyle = enumOrNull<NowPlayingStyle>(p[Keys.nowPlayingStyle]) ?: d.nowPlayingStyle,
+            lyricAnimation = parseLyricAnimation(p[Keys.lyricAnimation]),
             gridColumns = (p[Keys.gridColumns] ?: d.gridColumns).coerceIn(0, MAX_GRID_COLUMNS),
             albumsAsGrid = p[Keys.albumsAsGrid] ?: d.albumsAsGrid,
             tabOrder = parseTabOrder(p[Keys.tabOrder]),
@@ -173,6 +179,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         p[Keys.customSeedColor] = s.customSeedColor
         p[Keys.artShape] = s.artShape.name
         p[Keys.nowPlayingStyle] = s.nowPlayingStyle.name
+        p[Keys.lyricAnimation] = s.lyricAnimation.name
         p[Keys.gridColumns] = s.gridColumns
         p[Keys.albumsAsGrid] = s.albumsAsGrid
         p[Keys.tabOrder] = s.tabOrder.joinToString(",") { it.name }
@@ -226,6 +233,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val customSeedColor = intPreferencesKey("custom_seed_color")
         val artShape = stringPreferencesKey("art_shape")
         val nowPlayingStyle = stringPreferencesKey("now_playing_style")
+        val lyricAnimation = stringPreferencesKey("lyric_animation")
         val gridColumns = intPreferencesKey("grid_columns")
         val albumsAsGrid = booleanPreferencesKey("albums_as_grid")
         val tabOrder = stringPreferencesKey("tab_order")

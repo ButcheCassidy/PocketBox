@@ -35,6 +35,8 @@
     <string name="theme_dark">Dark</string>
     <string name="amoled_black">Pure black (AMOLED)</string>
     <string name="amoled_black_body">Pure black backgrounds in dark mode</string>
+    <string name="lyric_animation">Animated lyrics</string>
+    <string name="lyric_animation_body">Lyrics fill and lift as they are sung.</string>
     <string name="color_source">Colours</string>
     <string name="color_dynamic">Material You</string>
     <string name="color_album">Album art</string>
