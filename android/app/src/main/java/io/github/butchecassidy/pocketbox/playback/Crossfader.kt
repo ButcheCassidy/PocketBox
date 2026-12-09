@@ -27,6 +27,9 @@ class Crossfader(
     private val scope: CoroutineScope,
     private val audioSetup: () -> AudioSetup,
 ) : Player.Listener {
+    /** The helper player's Spatializer. Task 18 drives it from settings; it is its own instance, never shared with the main player. */
+    val spatializer = SpatializerAudioProcessor()
+
     private var message: PlayerMessage? = null
     private var helper: ExoPlayer? = null
     private var ramp: Job? = null
@@ -83,6 +86,7 @@ class Crossfader(
             exo.audioSessionId,
             isMain = false,
             OutputRateProcessor(setup.outputRateHz),
+            spatializer,
         ).apply {
             volume = startVolume
             // The tail keeps the main player's speed and pitch, so it doesn't slow down while fading.

@@ -35,6 +35,8 @@ object PlayerFactory {
      *   in float, and speed and pitch are applied by Android's own audio output, which works in float.
      * @param isMain the session's player manages audio focus; the crossfade helper never does.
      * @param outputRate the up-sampling converter for this player (off unless its target is set).
+     * @param spatializer the Spatializer for this player (off unless enabled). It runs only on the
+     *   [floatProcessing] path. Bit-perfect USB and audiobook silence skipping never get it.
      */
     fun create(
         context: Context,
@@ -44,8 +46,9 @@ object PlayerFactory {
         audioSessionId: Int,
         isMain: Boolean,
         outputRate: OutputRateProcessor = OutputRateProcessor(),
+        spatializer: SpatializerAudioProcessor = SpatializerAudioProcessor(),
     ): ExoPlayer {
-        val renderers = AudioOnlyRenderersFactory(context, highResOutput, floatProcessing, outputRate)
+        val renderers = AudioOnlyRenderersFactory(context, highResOutput, floatProcessing, outputRate, spatializer)
             .setMediaCodecSelector(audioCodecSelector)
             // If a decoder fails to start or dies, try the next one (for ALAC: the software decoder).
             .setEnableDecoderFallback(true)
@@ -91,6 +94,7 @@ object PlayerFactory {
         private val highResOutput: Boolean,
         private val floatProcessing: Boolean,
         private val outputRate: OutputRateProcessor,
+        private val spatializer: SpatializerAudioProcessor,
     ) : DefaultRenderersFactory(context) {
         override fun buildAudioSink(
             context: Context,
@@ -104,7 +108,7 @@ object PlayerFactory {
                     .setEnableFloatOutput(true)
                     .setEnableAudioOutputPlaybackParameters(true)
                     .build()
-                return FloatOutputSink(sink, outputRate)
+                return FloatOutputSink(sink, outputRate, spatializer)
             }
             return DefaultAudioSink.Builder(context)
                 .setEnableFloatOutput(highResOutput)

@@ -70,6 +70,12 @@ class PlaybackService : MediaLibraryService() {
 
     /** The main player's output-rate converter; each player gets its own (see [createPlayer]). */
     private var outputRate = OutputRateProcessor()
+
+    /**
+     * The main player's Spatializer. Task 18 drives it from settings. It is passed to every new player and
+     * applies at the next track.
+     */
+    val spatializer = SpatializerAudioProcessor()
     private var audioSessionId = C.AUDIO_SESSION_ID_UNSET
     private var saveJob: Job? = null
     private var errorsInARow = 0
@@ -142,7 +148,16 @@ class PlaybackService : MediaLibraryService() {
     /** A fresh converter per player: a released player resets its own, which must not touch the new one. */
     private fun createPlayer(setup: AudioSetup): ExoPlayer {
         outputRate = OutputRateProcessor(setup.outputRateHz)
-        return PlayerFactory.create(this, setup.highResOutput, setup.floatProcessing, settings.pauseOnDisconnect, audioSessionId, isMain = true, outputRate).apply {
+        return PlayerFactory.create(
+            this,
+            setup.highResOutput,
+            setup.floatProcessing,
+            settings.pauseOnDisconnect,
+            audioSessionId,
+            isMain = true,
+            outputRate,
+            spatializer,
+        ).apply {
             setShuffleOrder(QueueShuffleOrder.startingAt(0, null))
         }
     }

@@ -22,8 +22,16 @@ import kotlin.math.roundToInt
  *
  * Samples are converted one for one, so timing, seeking and gapless playback are unchanged. With
  * up-sampling on, the converter's few-millisecond delay is flushed at the end of each stream.
+ *
+ * The Spatializer, when switched on, runs last: after up-sampling, on the float buffer, so it works at the
+ * output rate. It has no delay of its own. Bit-perfect USB and audiobook silence skipping don't use this
+ * sink, so they never get the Spatializer.
  */
-class FloatOutputSink(sink: AudioSink, private val rate: OutputRateProcessor) : ForwardingAudioSink(sink) {
+class FloatOutputSink(
+    sink: AudioSink,
+    private val rate: OutputRateProcessor,
+    private val spatializer: SpatializerAudioProcessor = SpatializerAudioProcessor(),
+) : ForwardingAudioSink(sink) {
     private var active = false
     private var inputEncoding = C.ENCODING_INVALID
     private var inputFormatKey: List<Int>? = null
@@ -32,6 +40,7 @@ class FloatOutputSink(sink: AudioSink, private val rate: OutputRateProcessor) : 
     private var pendingTimeUs = 0L
     private var lastTimeUs = 0L
     private var endQueued = false
+    private var spatializerEndQueued = false
 
     override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
         val format = audioSinkConfig.format
@@ -42,17 +51,28 @@ class FloatOutputSink(sink: AudioSink, private val rate: OutputRateProcessor) : 
         }
         inputEncoding = format.pcmEncoding
         // A new song in the same format keeps the converter running, so gapless albums stay gapless.
-        val key = listOf(format.sampleRate, format.channelCount, rate.targetRateHz ?: 0)
+        // The Spatializer switch is part of the key, so flipping it takes effect at the next track.
+        val key = listOf(format.sampleRate, format.channelCount, rate.targetRateHz ?: 0, if (spatializer.isEnabled) 1 else 0)
         if (key != inputFormatKey) {
             try {
                 rate.configure(AudioProcessor.AudioFormat(format.sampleRate, format.channelCount, C.ENCODING_PCM_FLOAT))
+                // The Spatializer sits after the up-sampler, so it takes the rate the up-sampler outputs.
+                spatializer.configure(
+                    AudioProcessor.AudioFormat(
+                        if (rate.isActive) rate.outputSampleRate else format.sampleRate,
+                        format.channelCount,
+                        C.ENCODING_PCM_FLOAT,
+                    ),
+                )
             } catch (unhandled: AudioProcessor.UnhandledAudioFormatException) {
                 throw AudioSink.ConfigurationException(unhandled, format)
             }
             rate.flush(AudioProcessor.StreamMetadata.DEFAULT)
+            spatializer.flush(AudioProcessor.StreamMetadata.DEFAULT)
             inputFormatKey = key
             pending = null
             endQueued = false
+            spatializerEndQueued = false
         }
         val outputRate = if (rate.isActive) rate.outputSampleRate else format.sampleRate
         val scale = outputRate.toDouble() / format.sampleRate
@@ -75,7 +95,7 @@ class FloatOutputSink(sink: AudioSink, private val rate: OutputRateProcessor) : 
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
         if (!active) return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
         // Already float (most decoders) and no up-sampling: nothing to do, hand it straight over.
-        if (inputEncoding == C.ENCODING_PCM_FLOAT && !rate.isActive && pending == null) {
+        if (inputEncoding == C.ENCODING_PCM_FLOAT && !rate.isActive && !spatializer.isActive && pending == null) {
             return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
         }
         // Output from an earlier call that the sink couldn't take yet goes first, as the same buffer.
@@ -83,12 +103,14 @@ class FloatOutputSink(sink: AudioSink, private val rate: OutputRateProcessor) : 
         if (!buffer.hasRemaining()) return true
         val samples = toFloat(buffer)
         lastTimeUs = presentationTimeUs
-        val out = if (rate.isActive) {
-            rate.queueInput(samples)
-            rate.output
-        } else {
-            samples
-        }
+        val out = spatialize(
+            if (rate.isActive) {
+                rate.queueInput(samples)
+                rate.output
+            } else {
+                samples
+            },
+        )
         if (!out.hasRemaining()) return true
         pending = out
         pendingTimeUs = presentationTimeUs
@@ -104,7 +126,7 @@ class FloatOutputSink(sink: AudioSink, private val rate: OutputRateProcessor) : 
                 rate.queueEndOfStream()
                 endQueued = true
             }
-            val tail = rate.output
+            val tail = spatialize(rate.output)
             if (tail.hasRemaining()) {
                 pending = tail
                 pendingTimeUs = lastTimeUs
@@ -112,26 +134,48 @@ class FloatOutputSink(sink: AudioSink, private val rate: OutputRateProcessor) : 
             }
             if (!rate.isEnded) return
         }
+        // The Spatializer has no delay, so its end is simply marked once everything before it has drained.
+        if (spatializer.isActive && !spatializer.isEnded && !spatializerEndQueued) {
+            spatializer.queueEndOfStream()
+            spatializerEndQueued = true
+        }
         super.playToEndOfStream()
     }
 
-    override fun isEnded(): Boolean = super.isEnded() && (!active || (pending == null && (!rate.isActive || rate.isEnded)))
+    override fun isEnded(): Boolean = super.isEnded() && (!active || (
+        pending == null &&
+            (!rate.isActive || rate.isEnded) &&
+            (!spatializer.isActive || spatializer.isEnded)
+        ))
 
     override fun hasPendingData(): Boolean = super.hasPendingData() || (active && pending != null)
 
     override fun flush() {
         pending = null
         endQueued = false
-        if (active) rate.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        spatializerEndQueued = false
+        if (active) {
+            rate.flush(AudioProcessor.StreamMetadata.DEFAULT)
+            spatializer.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        }
         super.flush()
     }
 
     override fun reset() {
         pending = null
         endQueued = false
+        spatializerEndQueued = false
         inputFormatKey = null
         rate.reset()
+        spatializer.reset()
         super.reset()
+    }
+
+    /** Runs [buffer] through the Spatializer when it is active; otherwise returns [buffer] unchanged. */
+    private fun spatialize(buffer: ByteBuffer): ByteBuffer {
+        if (!spatializer.isActive || !buffer.hasRemaining()) return buffer
+        spatializer.queueInput(buffer)
+        return spatializer.output
     }
 
     private fun deliverPending(): Boolean {
