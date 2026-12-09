@@ -1,4 +1,4 @@
-// Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Strict 1.0.0. See LICENSE.
+// Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Noncommercial 1.0.0. See LICENSE.
 package io.github.butchecassidy.pocketbox.data
 
 import io.github.butchecassidy.pocketbox.data.scan.tags.ArrayByteSource

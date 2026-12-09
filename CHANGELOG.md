@@ -2,15 +2,21 @@
 
 All notable changes to Pocket Box are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.3.0] - 2026-12-09 · The Christmas release
 
-### Added
-- Animated synced lyrics: the sung line fills with colour as it is sung, word by word where the lyrics have word timing and across the whole line where they don't, with a small lift and settle. Settings → Appearance → Animated lyrics turns it off everywhere.
-- Spatializer (Settings → Audio, off by default): wider, roomier stereo for headphones with the centre kept in the middle, and one strength control (Standard 40%). Off leaves the sound untouched, bit for bit. Not available with bit-perfect USB or audiobook Skip silence.
-- Five small surprises for listeners. All matching happens on the phone, from the file's own tags; nothing is looked up online.
+Saddle up, partner: the Christmas release rides into town. It installs over 1.2.1 and keeps your library, playlists, history and settings.
+
+### New in town
+- **Lyrics that sing along.** Synced lyrics now fill with colour as they are sung, word by word when the lyrics have word timing and across the whole line when they don't, with a small lift as each word passes and a gentle settle after. Tap a line to jump there, as before. Don't care for it? Settings → Appearance → Animated lyrics turns it off everywhere. With "Remove animations" switched on in Android, the colour still fills but nothing moves.
+- **Spatializer.** A wider, roomier stereo sound for headphones, with voices and anything in the middle kept in the middle. Find it in Settings → Audio: one switch (off by default) and one strength slider (Standard is 40%). Off means off: your music is left untouched, bit for bit. It isn't available with bit-perfect USB or audiobook Skip silence, and switching it on or off takes effect from the next song.
+- **Five secrets hidden in the saloon.** Some music you might own will look a little different on the Now Playing screen. We're not saying which. Everything is worked out on your phone from your own files' tags; nothing is looked up online, and audiobooks are never touched. Battery Saver and "Remove animations" are respected.
 
 ### Fixed
-- ALAC and AAC `.m4a` files that start with an ID3 tag (as some stores and taggers write them) are added to the library and play. Before, they were held back as damaged and could not be played.
+- **Stray ALAC files are back in the corral.** Some stores and tagging apps put an ID3 tag in front of their `.m4a` files (ALAC and AAC). Pocket Box used to hold those back as damaged and couldn't play them. They are now added to your library and play like any other song.
+- A fresh build from the source code failed because a few build-tool files were missing from the checksum list. They have been added, each one checked against Maven Central's published checksums.
+
+### New licence
+- Pocket Box now uses the **PolyForm Noncommercial License 1.0.0** instead of PolyForm Strict. In plain English: you may use, build, change and share Pocket Box (your own changes included) for anything that isn't commercial, such as personal use, study, hobby projects, schools, charities and the community. Selling it or using it to make money is still not allowed. Whoever you share it with gets the same terms, and the copyright notice travels with every copy.
 
 ## [1.2.1] - 2026-12-04
 

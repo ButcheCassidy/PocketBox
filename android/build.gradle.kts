@@ -1,4 +1,4 @@
-// Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Strict 1.0.0. See LICENSE.
+// Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Noncommercial 1.0.0. See LICENSE.
 
 // Security pins (1.2.1): fixed versions of libraries the build tools pull in indirectly (AGP, lint,
 // bundletool, jetifier, KSP/Room compiler). None of them ships in the APK. Remove a pin once the

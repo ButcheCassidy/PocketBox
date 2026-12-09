@@ -1,4 +1,4 @@
-// Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Strict 1.0.0. See LICENSE.
+// Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Noncommercial 1.0.0. See LICENSE.
 package io.github.butchecassidy.pocketbox.domain.audio
 
 /** A named set of 10 equalizer band gains in dB, for 31 Hz … 16 kHz. */

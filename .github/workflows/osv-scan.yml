@@ -1,4 +1,4 @@
-# Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Strict 1.0.0. See LICENSE.
+# Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Noncommercial 1.0.0. See LICENSE.
 # Checks every library version in the Gradle lock files against the OSV advisory database (osv.dev), on
 # every push and once a week, so a newly published advisory is noticed even when nothing changed.
 # A High or Critical advisory, one with no stated severity, or a failed lookup fails the run.

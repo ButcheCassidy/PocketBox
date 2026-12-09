@@ -303,7 +303,7 @@ Not in a position to give? That's completely fine. Starring the repository, repo
 
 Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel.
 
-Pocket Box is source-available under the [PolyForm Strict License 1.0.0](LICENSE). You're welcome to read the code, build it and use the app for any noncommercial purpose. Redistributing it or publishing modified versions isn't allowed. Third-party components and their licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Pocket Box is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). Use it, build it, change it and share it, yours or modified, for any noncommercial purpose: personal use, study, hobby projects, charities, schools and the community. Selling it, or using it to make money, isn't allowed. Anyone you share it with gets the same terms, and the copyright notice stays with every copy. Third-party components and their licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ---
 

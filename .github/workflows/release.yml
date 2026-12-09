@@ -1,4 +1,4 @@
-# Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Strict 1.0.0. See LICENSE.
+# Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Noncommercial 1.0.0. See LICENSE.
 # Builds a signed release APK and publishes it with its SHA-256 checksum as a GitHub Release, only when
 # started by hand (Actions → Release → Run workflow) with a version number and optional release notes.
 # Pushing a tag does NOT start it: releases can be made locally and drafted by hand. It creates the tag itself, or, for a

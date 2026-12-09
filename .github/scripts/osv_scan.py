@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Strict 1.0.0. See LICENSE.
+# Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Noncommercial 1.0.0. See LICENSE.
 """Checks every library in Pocket Box's Gradle lock files against the OSV advisory database (osv.dev).
 
 Fails (exit 1) on any High or Critical advisory, on an advisory whose severity isn't given, and on any

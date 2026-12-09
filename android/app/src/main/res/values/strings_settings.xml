@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Strict 1.0.0. See LICENSE. -->
+<!-- Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Noncommercial 1.0.0. See LICENSE. -->
 <resources>
     <!-- Donation reminder (wording as agreed with the owner) -->
     <string name="donate_title">Enjoying Pocket Box?</string>
@@ -159,7 +159,7 @@
     <string name="made_by">Made by</string>
     <string name="source_code">Source code</string>
     <string name="source_code_url" translatable="false">github.com/ButcheCassidy/PocketBox</string>
-    <string name="source_code_note">Source-available under PolyForm Strict 1.0.0. Pocket Box makes no network calls, so the link is shown as text.</string>
+    <string name="source_code_note">Source-available under PolyForm Noncommercial 1.0.0: free for any noncommercial use. Pocket Box makes no network calls, so the link is shown as text.</string>
     <string name="licenses">Third-party licences</string>
     <string name="licenses_body">Libraries Pocket Box is built with</string>
     <string name="support_pocket_box">Support Pocket Box</string>

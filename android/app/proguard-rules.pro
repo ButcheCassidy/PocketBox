@@ -1,4 +1,4 @@
-# Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Strict 1.0.0. See LICENSE.
+# Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Noncommercial 1.0.0. See LICENSE.
 #
 # R8 rules for Pocket Box (full mode). AndroidX, Media3 and Room ship their own consumer rules,
 # and Pocket Box uses no reflection, so the app itself needs no -keep rules.

@@ -1,4 +1,4 @@
-// Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Strict 1.0.0. See LICENSE.
+// Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Noncommercial 1.0.0. See LICENSE.
 
 // Generates Pocket Box's Baseline and startup profiles on a connected phone (see BUILDING.md):
 //   ./gradlew :app:generateBaselineProfile

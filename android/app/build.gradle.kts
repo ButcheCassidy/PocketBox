@@ -1,4 +1,4 @@
-// Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Strict 1.0.0. See LICENSE.
+// Copyright (c) 2026 ButcheCassidy - The Nomadic Rebel. Licensed under PolyForm Noncommercial 1.0.0. See LICENSE.
 
 import com.android.build.api.artifact.SingleArtifact
 import java.util.Properties
@@ -39,8 +39,8 @@ android {
         applicationId = "io.github.butchecassidy.pocketbox"
         minSdk = 34
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.2.1"
+        versionCode = 6
+        versionName = "1.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Every supported Pixel (8 and later) is 64-bit only.
         ndk { abiFilters += "arm64-v8a" }
