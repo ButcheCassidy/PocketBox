@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -85,6 +86,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import io.github.butchecassidy.pocketbox.R
 import io.github.butchecassidy.pocketbox.domain.eggs.Egg
+import io.github.butchecassidy.pocketbox.domain.eggs.EggFade
 import io.github.butchecassidy.pocketbox.domain.model.ArtRef
 import io.github.butchecassidy.pocketbox.domain.model.LyricAnimation
 import io.github.butchecassidy.pocketbox.domain.model.Lyrics
@@ -97,9 +99,16 @@ import io.github.butchecassidy.pocketbox.ui.components.ArtImage
 import io.github.butchecassidy.pocketbox.ui.components.PocketIconButton
 import io.github.butchecassidy.pocketbox.ui.components.QualityBadge
 import io.github.butchecassidy.pocketbox.ui.eggs.HotelTrack
+import io.github.butchecassidy.pocketbox.ui.eggs.PrismTrack
+import io.github.butchecassidy.pocketbox.ui.eggs.TriangleThumb
+import io.github.butchecassidy.pocketbox.ui.eggs.ZebraTrack
+import io.github.butchecassidy.pocketbox.ui.eggs.frameIntervalMs
+import io.github.butchecassidy.pocketbox.ui.eggs.prismProfileFor
+import io.github.butchecassidy.pocketbox.ui.eggs.rememberEggClock
+import io.github.butchecassidy.pocketbox.ui.eggs.rememberPowerSave
+import io.github.butchecassidy.pocketbox.ui.eggs.triangleRotationDeg
 import io.github.butchecassidy.pocketbox.ui.eggs.RoseThumb
 import io.github.butchecassidy.pocketbox.ui.eggs.WalkerThumb
-import io.github.butchecassidy.pocketbox.ui.eggs.ZebraTrack
 import io.github.butchecassidy.pocketbox.ui.rememberHaptic
 import io.github.butchecassidy.pocketbox.ui.theme.LocalReduceMotion
 import io.github.butchecassidy.pocketbox.ui.theme.LocalLyricAnimation
@@ -270,10 +279,18 @@ fun SeekBar(positionMs: Long, durationMs: Long, isPlaying: Boolean, width: Dp, e
     var dragging by remember { mutableStateOf(false) }
     val fraction = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
     if (!dragging) state.value = fraction
+    val powerSave by rememberPowerSave()
+    val profile = prismProfileFor(powerSave, reduceMotion)
+    // Pink Floyd straightens the wave over the fade; other eggs keep the normal wave.
+    val straight = egg == Egg.PINK_FLOYD
     val amplitude by animateFloatAsState(
-        targetValue = if (isPlaying && !reduceMotion && !dragging) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.slowEffectsSpec(),
+        targetValue = if (isPlaying && !reduceMotion && !dragging && !straight) 1f else 0f,
+        animationSpec = if (straight) tween(EggFade.FADE_MS.toInt()) else MaterialTheme.motionScheme.slowEffectsSpec(),
         label = "wave-amplitude",
+    )
+    val triangleClock = rememberEggClock(
+        running = egg == Egg.PINK_FLOYD && profile.animate,
+        minIntervalMs = frameIntervalMs(profile.targetFps),
     )
     Column(Modifier.width(width).testTag(NowPlayingTags.PROGRESS)) {
         Slider(
@@ -288,6 +305,7 @@ fun SeekBar(positionMs: Long, durationMs: Long, isPlaying: Boolean, width: Dp, e
                 when (egg) {
                     Egg.HOTEL_CALIFORNIA -> HotelTrack(progress = slider.value, modifier = Modifier.fillMaxWidth())
                     Egg.ABBEY_ROAD -> ZebraTrack(progress = slider.value, modifier = Modifier.fillMaxWidth())
+                    Egg.PINK_FLOYD -> PrismTrack(progress = slider.value, amplitude = amplitude, modifier = Modifier.fillMaxWidth())
                     else -> LinearWavyProgressIndicator(
                         progress = { slider.value },
                         amplitude = { amplitude },
@@ -296,11 +314,15 @@ fun SeekBar(positionMs: Long, durationMs: Long, isPlaying: Boolean, width: Dp, e
                 }
             },
             // The hotel egg draws its own dot on the wave, so it has no separate thumb.
-            thumb = {
+            thumb = { thumbState ->
                 when (egg) {
                     Egg.HOTEL_CALIFORNIA -> Unit
                     Egg.ABBEY_ROAD -> WalkerThumb()
                     Egg.GUNS_N_ROSES -> RoseThumb()
+                    Egg.PINK_FLOYD -> TriangleThumb(
+                        progress = thumbState.value,
+                        rotationDeg = if (profile.animate) triangleRotationDeg(triangleClock.longValue) else 0f,
+                    )
                     else -> SliderDefaults.Thumb(interactionSource = remember { MutableInteractionSource() })
                 }
             },
