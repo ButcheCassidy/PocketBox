@@ -17,7 +17,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.palette.graphics.Palette
 import io.github.butchecassidy.pocketbox.domain.model.ArtShape
@@ -33,7 +35,10 @@ val LocalArtShape = staticCompositionLocalOf<Shape> { RoundedCornerShape(ART_FAL
 
 private const val ART_FALLBACK_CORNER_PERCENT = 12
 
-/** Inputs to the theme. [artSeed] is the current album's colour, when the colour source is album art (null: no usable cover). */
+/**
+ * Inputs to the theme. [artSeed] is the current album's colour, when the colour source is album art (null: no usable cover).
+ * [blackFade] (0f..1f) fades the app's surfaces to black for the Pink Floyd egg; 0f is the chosen colour.
+ */
 data class ThemeConfig(
     val mode: ThemeMode,
     val amoled: Boolean,
@@ -43,6 +48,7 @@ data class ThemeConfig(
     val artShape: ArtShape,
     val haptics: Boolean,
     val lyricAnimation: LyricAnimation,
+    val blackFade: Float = 0f,
 ) {
     companion object {
         fun from(settings: UserSettings, artSeed: Int?) = ThemeConfig(
@@ -91,14 +97,25 @@ fun PocketBoxTheme(config: ThemeConfig, content: @Composable () -> Unit) {
 @Composable
 fun rememberColorScheme(config: ThemeConfig, dark: Boolean): ColorScheme {
     val context = LocalContext.current
-    return remember(config.source, config.customSeed, config.artSeed, dark, config.amoled) {
-        colorSchemeFor(context, config.source, config.customSeed, config.artSeed, dark, config.amoled)
+    return remember(config.source, config.customSeed, config.artSeed, dark, config.amoled, config.blackFade) {
+        colorSchemeFor(context, config.source, config.customSeed, config.artSeed, dark, config.amoled, config.blackFade)
     }
 }
 
-/** The colour scheme for one set of choices; shared by the app and the home-screen widget. */
-fun colorSchemeFor(context: Context, source: ColorSource, customSeed: Int, artSeed: Int?, dark: Boolean, amoled: Boolean): ColorScheme {
-    return when (val seed = ThemeSeed.resolve(source, customSeed, artSeed)) {
+/**
+ * The colour scheme for one set of choices; shared by the app and the home-screen widget. [blackFade]
+ * (0f..1f) is the Pink Floyd fade; the widget leaves it at 0f.
+ */
+fun colorSchemeFor(
+    context: Context,
+    source: ColorSource,
+    customSeed: Int,
+    artSeed: Int?,
+    dark: Boolean,
+    amoled: Boolean,
+    blackFade: Float = 0f,
+): ColorScheme {
+    val scheme = when (val seed = ThemeSeed.resolve(source, customSeed, artSeed)) {
         ThemeSeed.Dynamic -> if (dark) {
             dynamicDarkColorScheme(context).let { if (amoled) SchemeFactory.amoled(it) else it }
         } else {
@@ -107,6 +124,27 @@ fun colorSchemeFor(context: Context, source: ColorSource, customSeed: Int, artSe
         ThemeSeed.Neutral -> if (dark) SchemeFactory.neutralDark(amoled) else SchemeFactory.neutralLight()
         is ThemeSeed.Seed -> if (dark) SchemeFactory.dark(seed.argb, amoled) else SchemeFactory.light(seed.argb)
     }
+    return scheme.fadedToBlack(blackFade)
+}
+
+/**
+ * Lerps the background and surface roles towards [Color.Black] by [fade]: 0f keeps the scheme, 1f is pure
+ * black. onSurface, primary and the other text and accent roles are left alone so text stays readable.
+ */
+internal fun ColorScheme.fadedToBlack(fade: Float): ColorScheme {
+    if (fade <= 0f) return this
+    val t = fade.coerceAtMost(1f)
+    return copy(
+        background = lerp(background, Color.Black, t),
+        surface = lerp(surface, Color.Black, t),
+        surfaceDim = lerp(surfaceDim, Color.Black, t),
+        surfaceBright = lerp(surfaceBright, Color.Black, t),
+        surfaceContainerLowest = lerp(surfaceContainerLowest, Color.Black, t),
+        surfaceContainerLow = lerp(surfaceContainerLow, Color.Black, t),
+        surfaceContainer = lerp(surfaceContainer, Color.Black, t),
+        surfaceContainerHigh = lerp(surfaceContainerHigh, Color.Black, t),
+        surfaceContainerHighest = lerp(surfaceContainerHighest, Color.Black, t),
+    )
 }
 
 @Composable
