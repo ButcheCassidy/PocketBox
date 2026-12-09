@@ -171,3 +171,15 @@ fun WalkerThumb(modifier: Modifier = Modifier) {
         )
     }
 }
+
+/** The Guns N' Roses thumb: a rose in the handle's 44 dp height. The track is the standard slider track. */
+@Composable
+fun RoseThumb(modifier: Modifier = Modifier) {
+    Box(modifier.size(THUMB_HEIGHT), contentAlignment = Alignment.Center) {
+        Image(
+            painter = painterResource(R.drawable.ic_egg_rose),
+            contentDescription = null,
+            modifier = Modifier.size(THUMB_ICON_SIZE),
+        )
+    }
+}

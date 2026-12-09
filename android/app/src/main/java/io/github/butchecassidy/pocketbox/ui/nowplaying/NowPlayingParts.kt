@@ -97,6 +97,7 @@ import io.github.butchecassidy.pocketbox.ui.components.ArtImage
 import io.github.butchecassidy.pocketbox.ui.components.PocketIconButton
 import io.github.butchecassidy.pocketbox.ui.components.QualityBadge
 import io.github.butchecassidy.pocketbox.ui.eggs.HotelTrack
+import io.github.butchecassidy.pocketbox.ui.eggs.RoseThumb
 import io.github.butchecassidy.pocketbox.ui.eggs.WalkerThumb
 import io.github.butchecassidy.pocketbox.ui.eggs.ZebraTrack
 import io.github.butchecassidy.pocketbox.ui.rememberHaptic
@@ -299,6 +300,7 @@ fun SeekBar(positionMs: Long, durationMs: Long, isPlaying: Boolean, width: Dp, e
                 when (egg) {
                     Egg.HOTEL_CALIFORNIA -> Unit
                     Egg.ABBEY_ROAD -> WalkerThumb()
+                    Egg.GUNS_N_ROSES -> RoseThumb()
                     else -> SliderDefaults.Thumb(interactionSource = remember { MutableInteractionSource() })
                 }
             },
