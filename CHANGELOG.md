@@ -2,6 +2,13 @@
 
 All notable changes to Pocket Box are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Animated synced lyrics: the sung line fills with colour as it is sung, word by word where the lyrics have word timing and across the whole line where they don't, with a small lift and settle. Settings → Appearance → Animated lyrics turns it off everywhere.
+- Spatializer (Settings → Audio, off by default): wider, roomier stereo for headphones with the centre kept in the middle, and one strength control (Standard 40%). Off leaves the sound untouched, bit for bit. Not available with bit-perfect USB or audiobook Skip silence.
+- Five small surprises for listeners. All matching happens on the phone, from the file's own tags; nothing is looked up online.
+
 ## [1.2.1] - 2026-12-04
 
 A security update. Installs over 1.2.0 and keeps your library, playlists, history and settings.
