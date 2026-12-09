@@ -44,6 +44,7 @@ import io.github.butchecassidy.pocketbox.ui.components.LocalShowMessage
 import io.github.butchecassidy.pocketbox.ui.components.PocketIconButton
 import io.github.butchecassidy.pocketbox.ui.navigation.LocalNavigator
 import io.github.butchecassidy.pocketbox.ui.navigation.Routes
+import io.github.butchecassidy.pocketbox.ui.eggs.EggViewModel
 import io.github.butchecassidy.pocketbox.ui.pocketViewModel
 import io.github.butchecassidy.pocketbox.ui.theme.LocalSpacing
 
@@ -61,6 +62,8 @@ private enum class NowPlayingSheet { QUEUE, LYRICS, QUALITY, SLEEP, SPEED }
 fun NowPlayingScreen(onCollapse: () -> Unit, sharedScope: SharedTransitionScope, visibilityScope: AnimatedVisibilityScope) {
     val container = LocalAppContainer.current
     val vm = pocketViewModel { NowPlayingViewModel(it) }
+    val eggs = pocketViewModel { EggViewModel(it) }
+    val egg by eggs.activeEgg.collectAsStateWithLifecycle()
     val state by container.player.state.collectAsStateWithLifecycle()
     val queue by container.player.queue.collectAsStateWithLifecycle()
     val track by vm.track.collectAsStateWithLifecycle()
@@ -116,7 +119,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit, sharedScope: SharedTransitionScope,
                 )
             }
             QualityChips(track, output) { sheet = NowPlayingSheet.QUALITY }
-            SeekBar(position, state.durationMs, state.isPlaying, width, player::seekTo)
+            SeekBar(position, state.durationMs, state.isPlaying, width, egg, player::seekTo)
             PlayerControls(
                 isPlaying = state.playWhenReady,
                 hasPrevious = true,

@@ -84,6 +84,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import io.github.butchecassidy.pocketbox.R
+import io.github.butchecassidy.pocketbox.domain.eggs.Egg
 import io.github.butchecassidy.pocketbox.domain.model.ArtRef
 import io.github.butchecassidy.pocketbox.domain.model.LyricAnimation
 import io.github.butchecassidy.pocketbox.domain.model.Lyrics
@@ -95,6 +96,7 @@ import io.github.butchecassidy.pocketbox.ui.Format
 import io.github.butchecassidy.pocketbox.ui.components.ArtImage
 import io.github.butchecassidy.pocketbox.ui.components.PocketIconButton
 import io.github.butchecassidy.pocketbox.ui.components.QualityBadge
+import io.github.butchecassidy.pocketbox.ui.eggs.HotelTrack
 import io.github.butchecassidy.pocketbox.ui.rememberHaptic
 import io.github.butchecassidy.pocketbox.ui.theme.LocalReduceMotion
 import io.github.butchecassidy.pocketbox.ui.theme.LocalLyricAnimation
@@ -254,9 +256,12 @@ fun ArtStage(
 
 private fun Modifier.offsetX(x: Float) = offset { IntOffset(x.roundToInt(), 0) }
 
-/** Wavy progress that waves while playing and flattens when paused; drag the handle to seek. */
+/**
+ * Wavy progress that waves while playing and flattens when paused; drag the handle to seek. [egg] swaps
+ * only the track and thumb slots; state, drag handling and the time row are the same for every egg.
+ */
 @Composable
-fun SeekBar(positionMs: Long, durationMs: Long, isPlaying: Boolean, width: Dp, onSeek: (Long) -> Unit) {
+fun SeekBar(positionMs: Long, durationMs: Long, isPlaying: Boolean, width: Dp, egg: Egg? = null, onSeek: (Long) -> Unit) {
     val reduceMotion = LocalReduceMotion.current
     val state = remember { SliderState(value = 0f) }
     var dragging by remember { mutableStateOf(false) }
@@ -277,13 +282,19 @@ fun SeekBar(positionMs: Long, durationMs: Long, isPlaying: Boolean, width: Dp, o
             },
             enabled = durationMs > 0,
             track = { slider ->
-                LinearWavyProgressIndicator(
-                    progress = { slider.value },
-                    amplitude = { amplitude },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                when (egg) {
+                    Egg.HOTEL_CALIFORNIA -> HotelTrack(progress = slider.value, modifier = Modifier.fillMaxWidth())
+                    else -> LinearWavyProgressIndicator(
+                        progress = { slider.value },
+                        amplitude = { amplitude },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             },
-            thumb = { SliderDefaults.Thumb(interactionSource = remember { MutableInteractionSource() }) },
+            // The hotel egg draws its own dot on the wave, so it has no separate thumb.
+            thumb = {
+                if (egg != Egg.HOTEL_CALIFORNIA) SliderDefaults.Thumb(interactionSource = remember { MutableInteractionSource() })
+            },
         )
         Row(Modifier.fillMaxWidth()) {
             val shown = if (dragging) (state.value * durationMs).toLong() else positionMs
