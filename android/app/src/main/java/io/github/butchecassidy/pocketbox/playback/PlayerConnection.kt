@@ -43,6 +43,8 @@ data class PlayerState(
     val connected: Boolean = false,
     val currentIndex: Int = C.INDEX_UNSET,
     val currentTrackId: Long? = null,
+    /** The id of the item that plays after this one; null when there is no next item. */
+    val nextTrackId: Long? = null,
     val title: String = "",
     val artist: String = "",
     val album: String = "",
@@ -67,6 +69,15 @@ data class PlayerState(
 
 /** A copy of the queue taken before a change, so the change can be undone. */
 class QueueSnapshot(val items: List<MediaItem>, val index: Int, val positionMs: Long, val shuffle: Boolean)
+
+/**
+ * The track id of the item at [nextIndex], or null when there is no next item, the item has no
+ * media id, or its media id is not a track. [mediaIdAt] is passed in so this stays testable without a Player.
+ */
+internal fun nextTrackIdFor(mediaIdAt: (Int) -> String?, nextIndex: Int): Long? {
+    if (nextIndex < 0) return null
+    return MediaItems.trackId(mediaIdAt(nextIndex))
+}
 
 /**
  * Pocket Box's UI connection to [PlaybackService], through the official Media3 [MediaController].
@@ -169,10 +180,13 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
     private fun update(player: Player, queueChanged: Boolean) {
         val item = player.currentMediaItem
         val metadata = item?.mediaMetadata
+        // nextMediaItemIndex already accounts for shuffle and repeat.
+        val nextTrackId = nextTrackIdFor({ player.getMediaItemAt(it).mediaId }, player.nextMediaItemIndex)
         _state.value = PlayerState(
             connected = true,
             currentIndex = player.currentMediaItemIndex,
             currentTrackId = MediaItems.trackId(item?.mediaId),
+            nextTrackId = nextTrackId,
             title = metadata?.title?.toString().orEmpty(),
             artist = metadata?.artist?.toString().orEmpty(),
             album = metadata?.albumTitle?.toString().orEmpty(),
