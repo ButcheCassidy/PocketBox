@@ -252,7 +252,7 @@ apksigner verify --print-certs PocketBox-1.2.0.apk
 From 1.2.0, commits and release tags are signed with the owner's SSH signing key, so GitHub marks them **Verified**. The key's fingerprint is:
 
 ```
-SHA256:Bg+oJGA0Qqy2iTXeckkkS+8n6uAhg1SG23mfyvSBDdo
+SHA256:trdZ67f0BriwCaljyVnTZS8K1iUtwaeCo7qLqVs1iqM
 ```
 
 Each release also has a `SHA256SUMS.txt` that covers the APK and the source-code ZIP. Download them into one folder, then:
