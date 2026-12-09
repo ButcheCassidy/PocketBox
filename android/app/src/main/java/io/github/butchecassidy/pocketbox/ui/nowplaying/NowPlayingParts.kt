@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import io.github.butchecassidy.pocketbox.R
 import io.github.butchecassidy.pocketbox.domain.model.ArtRef
+import io.github.butchecassidy.pocketbox.domain.model.LyricAnimation
 import io.github.butchecassidy.pocketbox.domain.model.Lyrics
 import io.github.butchecassidy.pocketbox.domain.model.NowPlayingStyle
 import io.github.butchecassidy.pocketbox.domain.model.RepeatMode
@@ -96,6 +97,7 @@ import io.github.butchecassidy.pocketbox.ui.components.PocketIconButton
 import io.github.butchecassidy.pocketbox.ui.components.QualityBadge
 import io.github.butchecassidy.pocketbox.ui.rememberHaptic
 import io.github.butchecassidy.pocketbox.ui.theme.LocalReduceMotion
+import io.github.butchecassidy.pocketbox.ui.theme.LocalLyricAnimation
 import io.github.butchecassidy.pocketbox.ui.theme.LocalSpacing
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -463,6 +465,7 @@ fun LyricsView(
     offsetMs: Long = 0,
     onNudge: ((Long) -> Unit)? = null,
     onResetTiming: () -> Unit = {},
+    durationMs: Long = 0,
 ) {
     val spacing = LocalSpacing.current
     val style = if (large) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium
@@ -501,28 +504,42 @@ fun LyricsView(
                     if (reduceMotion) list.scrollToItem(target) else list.animateScrollToItem(target)
                 }
                 val colors = MaterialTheme.colorScheme
+                val sweeping = LocalLyricAnimation.current == LyricAnimation.SWEEP
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, horizontalAlignment = Alignment.CenterHorizontally) {
                     itemsIndexed(lyrics.lines) { index, line ->
                         val active = index == current
-                        val text = if (active && line.words.isNotEmpty()) {
-                            val sung = line.wordsSungAt(lyricsMs)
-                            buildAnnotatedString {
-                                line.words.forEachIndexed { i, word ->
-                                    withStyle(SpanStyle(color = if (i < sung) colors.primary else colors.onSurfaceVariant)) { append(word.text) }
-                                }
-                            }
+                        val lineModifier = Modifier.fillMaxWidth().clickable { onSeek(line.timeMs - offsetMs) }
+                            .padding(vertical = spacing.one, horizontal = spacing.two)
+                        if (active && sweeping) {
+                            SweptLyricLine(
+                                line,
+                                lineEndMs(lyrics.lines, index, durationMs),
+                                lyricsMs,
+                                style.copy(fontWeight = FontWeight.Bold),
+                                colors.primary,
+                                colors.onSurfaceVariant,
+                                lineModifier,
+                            )
                         } else {
-                            AnnotatedString(line.text.ifEmpty { "♪" })
+                            val text = if (active && line.words.isNotEmpty()) {
+                                val sung = line.wordsSungAt(lyricsMs)
+                                buildAnnotatedString {
+                                    line.words.forEachIndexed { i, word ->
+                                        withStyle(SpanStyle(color = if (i < sung) colors.primary else colors.onSurfaceVariant)) { append(word.text) }
+                                    }
+                                }
+                            } else {
+                                AnnotatedString(line.text.ifEmpty { "♪" })
+                            }
+                            Text(
+                                text,
+                                style = style,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                                color = if (active) colors.primary else colors.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = lineModifier,
+                            )
                         }
-                        Text(
-                            text,
-                            style = style,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                            color = if (active) colors.primary else colors.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().clickable { onSeek(line.timeMs - offsetMs) }
-                                .padding(vertical = spacing.one, horizontal = spacing.two),
-                        )
                     }
                 }
                 if (onNudge != null) LyricsTiming(offsetMs, onNudge, onResetTiming)

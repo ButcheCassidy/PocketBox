@@ -91,7 +91,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit, sharedScope: SharedTransitionScope,
                 hasNext = canGoForward,
                 onPrevious = player::previous,
                 onNext = player::next,
-                lyrics = { LyricsView(lyrics, position, player::seekTo, large = false, offsetMs = lyricOffset) },
+                lyrics = { LyricsView(lyrics, position, player::seekTo, large = false, offsetMs = lyricOffset, durationMs = state.durationMs) },
                 modifier = Modifier.sharedElement(rememberSharedContentState(NOW_PLAYING_ART_KEY), visibilityScope),
             )
         }
@@ -163,7 +163,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit, sharedScope: SharedTransitionScope,
 
     when (sheet) {
         NowPlayingSheet.QUEUE -> QueueSheet(onDismiss = { sheet = null }, onSaveAsPlaylist = vm::saveQueueAsPlaylist)
-        NowPlayingSheet.LYRICS -> LyricsSheet(lyrics, position, player::seekTo, lyricOffset, vm::nudgeLyrics, vm::resetLyricsTiming) { sheet = null }
+        NowPlayingSheet.LYRICS -> LyricsSheet(lyrics, position, state.durationMs, player::seekTo, lyricOffset, vm::nudgeLyrics, vm::resetLyricsTiming) { sheet = null }
         NowPlayingSheet.QUALITY -> QualitySheet(track, output, settings) { sheet = null }
         NowPlayingSheet.SLEEP -> SleepTimerSheet(vm) { sheet = null }
         NowPlayingSheet.SPEED -> SpeedSheet(

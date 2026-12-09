@@ -141,6 +141,7 @@ fun QueueSheet(onDismiss: () -> Unit, onSaveAsPlaylist: (String) -> Unit) {
 fun LyricsSheet(
     lyrics: LyricsState,
     positionMs: Long,
+    durationMs: Long,
     onSeek: (Long) -> Unit,
     offsetMs: Long,
     onNudge: (Long) -> Unit,
@@ -148,7 +149,7 @@ fun LyricsSheet(
     onDismiss: () -> Unit,
 ) {
     PocketSheet(onDismiss = onDismiss, fullHeight = true) {
-        LyricsView(lyrics, positionMs, onSeek, large = true, modifier = Modifier.fillMaxHeight(), offsetMs, onNudge, onResetTiming)
+        LyricsView(lyrics, positionMs, onSeek, large = true, modifier = Modifier.fillMaxHeight(), offsetMs, onNudge, onResetTiming, durationMs)
     }
 }
 
